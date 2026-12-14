@@ -1,13 +1,15 @@
-const { Client, LocalAuth } = require('whatsapp-web.js');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode');
 const Groq = require('groq-sdk');
 const fs = require('fs');
+const pino = require('pino');
 const express = require('express');
 
 const app = express();
 const PORT = process.env.SERVER_PORT || process.env.PORT || 3000;
 let lastQR = '';
 let isReady = false;
+let sock = null;
 
 app.get('/', async (req, res) => {
   if (isReady) return res.send('<h1 style="text-align:center;font-family:sans-serif">✅ البوت مربوط و خدام!</h1>');
@@ -19,17 +21,6 @@ app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
 const SHEET_WEBHOOK_URL = 'حطي هنا الليان ديال Sheets';
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح الجديد ديال Groq' });
-
-const client = new Client({
-  authStrategy: new LocalAuth({ clientId: "session2" }),
-  puppeteer: {
-    headless: true,
-    args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu']
-  }
-});
-
-client.on('qr', (qr) => { lastQR = qr; console.log('سكاني الكود - QR جديد'); });
-client.on('ready', () => { isReady = true; console.log('الروبوت خدام دابا ✅'); });
 
 const PRODUCTS = {
     'مشطة حرارية': 150,
@@ -69,17 +60,16 @@ function wordFor(gender, lang) {
     if (lang === 'la') return gender === 'male' ? 'khuya' : 'zin';
     return gender === 'male' ? 'خويا' : 'زين';
 }
-
 function normalize(text) {
     return text.toLowerCase()
-        .normalize('NFD').replace(/[̀-ͯ]/g, '')
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[أإآ]/g, 'ا')
         .replace(/ة/g, 'ه')
         .replace(/ط/g, 'ك')
-        .replace(/[^a-z0-9؀-ۿ\s]/g, ' ')
+        .replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ')
         .replace(/\s+/g, ' ').trim();
 }
-function isArabic(t){ return /[؀-ۿ]/.test(t); }
+function isArabic(t){ return /[\u0600-\u06FF]/.test(t); }
 function detectLang(raw, norm){
     const fr = ['bonjour','salut','je veux','commander','prix','livraison','produit','merci','combien','disponible','pack','recu','annuler'];
     if (fr.some(w=>norm.includes(w))) return 'fr';
@@ -149,21 +139,12 @@ async function askAI(userText, lang, gender){
     }catch(e){ return null; }
 }
 
-client.on('message', async (msg) => {
+async function handleMessage(from, rawText, reply) {
     try{
-        let rawText = msg.body.trim();
-        if (msg.type === 'ptt' || msg.type === 'audio' || msg.type === 'voice') {
-            try{
-                const media = await msg.downloadMedia();
-                fs.writeFileSync('audio.ogg', Buffer.from(media.data,'base64'));
-                const tr = await groq.audio.transcriptions.create({ file: fs.createReadStream('audio.ogg'), model:'whisper-large-v3', language:'ar', response_format:'text' });
-                rawText = tr;
-            }catch(e){ msg.reply('عذرا، لم أسمع جيدا، المرجو إعادة إرسال الرسالة الصوتية'); return; }
-        }
         if(!rawText) return;
         let normText = normalize(rawText);
         let lang = detectLang(rawText, normText);
-        let id = msg.from;
+        let id = from;
         if(!users.has(id)) users.set(id,{product:null, waitingInfo:false, name:null, ordered:false, lastProduct:null, phone:null, gender:null});
         let user = users.get(id);
         let gFromText = detectGenderFromText(normText);
@@ -218,37 +199,37 @@ client.on('message', async (msg) => {
         if (normText.includes('وصلاتني') || normText.includes('وصلات') || normText.includes('وصلني') || normText.includes('وصلت') || normText.includes('جاتني') || normText.includes('جات') || normText.includes('recu') || normText.includes('arrive')) {
             await updateSheetStatus(user.phone || id, user.name, 'وصلاتها - بصحتها');
             user.ordered = false; user.delivered = true; saveUsers();
-            await msg.reply(L.delivered(user.name)); return;
+            await reply(L.delivered(user.name)); return;
         }
         if (normText.includes('مبقيتش بغيت') || normText.includes('مبغيت') || normText.includes('مبغاتهاش') || normText.includes('مبغيتاش') || normText.includes('ما بغيت') || normText.includes('مابغيت') || normText.includes('حيدها') || normText.includes('حيديها') || normText.includes('لغي') || normText.includes('كنسلي') || normText.includes('annuler') || normText.includes('je ne veux plus')) {
             await updateSheetStatus(user.phone || id, user.name, 'مبغاتهاش - ملغية');
             user.ordered = false; user.product = null; user.waitingInfo = false; saveUsers();
-            await msg.reply(L.cancelled(user.name)); return;
+            await reply(L.cancelled(user.name)); return;
         }
         if (['اك','ok','واخا','صافي','مزيان','اه','اييه','oui','daccord','okay','تمام','وخا'].includes(normText) || normText === 'اك' || normText.startsWith('اك ')) {
-            await msg.reply(L.ack(user.name)); saveUsers(); return;
+            await reply(L.ack(user.name)); saveUsers(); return;
         }
         if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText.includes('coucou') || normText.includes('hi') || normText.includes('hello')) {
-            if (user.name) { await msg.reply(L.salamBack(user.name)); } else { await msg.reply(L.salam); }
+            if (user.name) { await reply(L.salamBack(user.name)); } else { await reply(L.salam); }
             saveUsers(); return;
         }
-        if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await msg.reply(L.bye); saveUsers(); return; }
+        if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(L.bye); saveUsers(); return; }
         if (normText.includes('بغيت') || normText.includes('bghit') || normText.includes('je veux')) {
             let foundOrder = detectProduct(normText);
-            if (foundOrder === 'NEED_CHOICE') { await msg.reply(L.askMakeupChoice); return; }
-            if (foundOrder === 'NEED_BLACK_CHOICE') { await msg.reply(L.askBlackChoice); return; }
-            if (foundOrder) { user.product = foundOrder; user.waitingInfo = true; await msg.reply(L.askInfo(foundOrder, PRODUCTS[foundOrder])); saveUsers(); return; }
-            await msg.reply(L.askProduct); return;
+            if (foundOrder === 'NEED_CHOICE') { await reply(L.askMakeupChoice); return; }
+            if (foundOrder === 'NEED_BLACK_CHOICE') { await reply(L.askBlackChoice); return; }
+            if (foundOrder) { user.product = foundOrder; user.waitingInfo = true; await reply(L.askInfo(foundOrder, PRODUCTS[foundOrder])); saveUsers(); return; }
+            await reply(L.askProduct); return;
         }
         if (normText.includes('صيفط') || normText.includes('sift') || normText.includes('شنو') || normText.includes('chnu') || normText.includes('ثمن') || normText.includes('شحال') || normText.includes('taman') || normText.includes('chhal') || normText.includes('prix') || normText.includes('combien') || normText.includes('liste') || normText.includes('list') || normText.includes('عند')) {
-            await msg.reply(L.priceList); return;
+            await reply(L.priceList); return;
         }
         let found = detectProduct(normText);
-        if (found === 'NEED_CHOICE') { await msg.reply(L.askMakeupChoice); return; }
-        if (found === 'NEED_BLACK_CHOICE') { await msg.reply(L.askBlackChoice); return; }
-        if (found) { user.product = found; user.waitingInfo = true; await msg.reply(L.askInfo(found, PRODUCTS[found])); saveUsers(); return; }
-        if (normText.includes('توصيل') || normText.includes('tawsil') || normText.includes('livraison')) { await msg.reply(lang==='fr' ? 'La livraison est gratuite partout' : lang==='ar' ? 'التوصيل مجاني لجميع المدن' : 'tawsil fabour ljami3 lmodon'); return; }
-        if (normText.includes('تاني') || normText.includes('tani') || normText.includes('اخر') || normText.includes('akhor')) { await msg.reply(L.askProduct); return; }
+        if (found === 'NEED_CHOICE') { await reply(L.askMakeupChoice); return; }
+        if (found === 'NEED_BLACK_CHOICE') { await reply(L.askBlackChoice); return; }
+        if (found) { user.product = found; user.waitingInfo = true; await reply(L.askInfo(found, PRODUCTS[found])); saveUsers(); return; }
+        if (normText.includes('توصيل') || normText.includes('tawsil') || normText.includes('livraison')) { await reply(lang==='fr' ? 'La livraison est gratuite partout' : lang==='ar' ? 'التوصيل مجاني لجميع المدن' : 'tawsil fabour ljami3 lmodon'); return; }
+        if (normText.includes('تاني') || normText.includes('tani') || normText.includes('اخر') || normText.includes('akhor')) { await reply(L.askProduct); return; }
         if (user.waitingInfo && user.product) {
             let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
             let phone = phoneMatch ? phoneMatch[0] : null;
@@ -265,19 +246,66 @@ client.on('message', async (msg) => {
                 if (gName) user.gender = gName;
                 saveUsers();
                 await saveToSheet({ name, city, phone, product: user.product, price: PRODUCTS[user.product] }, 'جديدة');
-                let newW = wordFor(user.gender, lang);
                 let confirmMsg = L.confirm(name, city, phone, user.product, PRODUCTS[user.product]);
                 if (user.gender === 'male') confirmMsg = confirmMsg.replace('زين', 'خويا');
-                await msg.reply(confirmMsg);
+                await reply(confirmMsg);
                 return;
             } else {
-                await msg.reply(lang==='fr' ? 'D’accord. Merci d’envoyer votre nom, votre ville et votre numéro, exemple: Fatima Zahra, Fès Bensouda, 0775123456' : lang==='ar' ? 'حسنا، المرجو إرسال الاسم والمدينة ورقم الهاتف في رسالة واحدة، مثال: فاطمة الزهراء، فاس بنسودة، 0775123456' : 'wakha, sifti liya smiytek w lmdina w nmra dyalk f msg wa7ed');
+                await reply(lang==='fr' ? 'D’accord. Merci d’envoyer votre nom, votre ville et votre numéro, exemple: Fatima Zahra, Fès Bensouda, 0775123456' : lang==='ar' ? 'حسنا، المرجو إرسال الاسم والمدينة ورقم الهاتف في رسالة واحدة، مثال: فاطمة الزهراء، فاس بنسودة، 0775123456' : 'wakha, sifti liya smiytek w lmdina w nmra dyalk f msg wa7ed');
                 return;
             }
         }
         let aiReply = await askAI(rawText, lang, gender);
-        if (aiReply) { await msg.reply(aiReply); return; }
-        await msg.reply(L.salam);
+        if (aiReply) { await reply(aiReply); return; }
+        await reply(L.salam);
     } catch(err){ console.log('خطأ:', err); }
-});
-client.initialize();
+}
+
+async function startBot() {
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info');
+    sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Trumi Bot', 'Chrome', '1.0'] });
+    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('connection.update', (update) => {
+        const { connection, lastDisconnect, qr } = update;
+        if (qr) { lastQR = qr; console.log('QR جديد - سكانيه'); }
+        if (connection === 'close') {
+            isReady = false;
+            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+            console.log('تقطع الاتصال، كنعاود نربط...', shouldReconnect);
+            if (shouldReconnect) startBot();
+            else {
+                if (fs.existsSync('auth_info')) fs.rmSync('auth_info', { recursive: true, force: true });
+                startBot();
+            }
+        }
+        if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
+    });
+    sock.ev.on('messages.upsert', async ({ messages }) => {
+        for (const m of messages) {
+            try {
+                if (!m.message || m.key.fromMe) continue;
+                if (m.key.remoteJid === 'status@broadcast') continue;
+                const from = m.key.remoteJid;
+                let rawText = m.message.conversation || m.message.extendedTextMessage?.text || '';
+                if (m.message.audioMessage || m.message.pttMessage) {
+                    try {
+                        const stream = await downloadContentFromMessage(m.message.audioMessage || m.message.pttMessage, 'audio');
+                        let chunks = [];
+                        for await (const chunk of stream) chunks.push(chunk);
+                        fs.writeFileSync('audio.ogg', Buffer.concat(chunks));
+                        const tr = await groq.audio.transcriptions.create({ file: fs.createReadStream('audio.ogg'), model: 'whisper-large-v3', language: 'ar', response_format: 'text' });
+                        rawText = tr;
+                    } catch(e) {
+                        await sock.sendMessage(from, { text: 'عذرا، لم أسمع جيدا، المرجو إعادة إرسال الرسالة الصوتية' });
+                        continue;
+                    }
+                }
+                if (!rawText) continue;
+                await handleMessage(from, rawText.trim(), async (txt) => {
+                    await sock.sendMessage(from, { text: txt });
+                });
+            } catch(e) { console.log('خطأ:', e); }
+        }
+    });
+}
+startBot();
