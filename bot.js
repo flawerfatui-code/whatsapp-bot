@@ -1,7 +1,7 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 
-const PHONE_NUMBER = '212606324522';
+const PHONE_NUMBER = '212711299545';
 const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/XXXX/exec';
 
 const PRODUCTS = {
@@ -161,7 +161,7 @@ async function startBot() {
 
     if (!sock.authState.creds.registered) {
         try {
-            await new Promise(r => setTimeout(r, 2000));
+            await new Promise(r => setTimeout(r, 3000));
             const code = await sock.requestPairingCode(PHONE_NUMBER);
             console.log('الكود ديالك هو: ' + code);
             console.log('دخليه ف WhatsApp');
