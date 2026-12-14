@@ -1,7 +1,7 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } = require('@whiskeysockets/baileys');
-const qrcode = require('qrcode-terminal');
 const pino = require('pino');
 
+const PHONE_NUMBER = '212606324522';
 const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/XXXX/exec';
 
 const PRODUCTS = {
@@ -147,21 +147,28 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
 
-    sock.ev.on('connection.update', (update) => {
-        const { connection, lastDisconnect, qr } = update;
-        if (qr) {
-            console.log('سكاني الكود');
-            qrcode.generate(qr, { small: true });
-        }
+    sock.ev.on('connection.update', async (update) => {
+        const { connection, lastDisconnect } = update;
         if (connection === 'open') {
             console.log('الروبوت خدام دابا ✅');
         }
         if (connection === 'close') {
             const shouldReconnect = (lastDisconnect?.error)?.output?.statusCode !== DisconnectReason.loggedOut;
-            console.log('تقطع الاتصال، غادي نعاود نتصل...', lastDisconnect?.error?.message);
+            console.log('تقطع الاتصال، غادي نعاود نتصل...');
             if (shouldReconnect) startBot();
         }
     });
+
+    if (!sock.authState.creds.registered) {
+        try {
+            await new Promise(r => setTimeout(r, 2000));
+            const code = await sock.requestPairingCode(PHONE_NUMBER);
+            console.log('الكود ديالك هو: ' + code);
+            console.log('دخليه ف WhatsApp');
+        } catch (e) {
+            console.log('خطأ فالكود:', e.message);
+        }
+    }
 
     sock.ev.on('messages.upsert', async ({ messages }) => {
         for (const msg of messages) {
