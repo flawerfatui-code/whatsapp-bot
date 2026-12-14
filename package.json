@@ -6,7 +6,7 @@
   "dependencies": {
     "whatsapp-web.js": "^1.26.0",
     "qrcode": "^1.5.4",
-    "groq-sdk": "^4.0.0",
+    "groq-sdk": "^0.32.0",
     "express": "^4.19.2"
   }
 }
