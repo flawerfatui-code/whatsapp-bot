@@ -167,4 +167,115 @@ async function handleMessage(from, rawText, reply) {
                 askMakeupChoice:`واخا ${W} 💕 واش بغيتي باك ديال 200 درهم (30 بياسة) ولا باك ديال 100 درهم (15 بياسة)؟ و التوصيل فابور`,
                 askBlackChoice:`واخا ${W}، واش بغيتي بلاك مزيان ب 130 درهم ولا بلاك عادي ب 50 درهم؟`,
                 askInfo:(p,pr)=>`واخا ${W} 😍 ${p} ب ${pr} درهم و التوصيل فابور. صيفطي ليا سميتك و المدينة و النمرة ديالك`,
-                confirm:(n,c,ph,p,pr)=>`
+                confirm:(n,c,ph,p,pr)=>`واخا ${W} ❤️ الكموند ديالك هي: ${n}، ${c}، النمرة ${ph}، ${p} ب ${pr} درهم و التوصيل فابور. غادي نعيطو ليك باش نأكدوها. شكرا ليك`,
+                bye:'مرحبا بيك فأي وقت ${W} ❤️ شكرا ليك',
+                ack:(n)=>`واخا ${W} ❤️ صافي الكموند تسجلات، غادي نعيطو ليك باش نأكدوها. بغيتي شي حاجة اخرى؟`,
+                delivered:(n)=>`بصحتك ${W} ❤️ الله يبارك فيك. شكرا على الثقة ديالك، إلا احتاجيتي شي حاجة مرحبا بيك فأي وقت`,
+                cancelled:(n)=>`واخا ${W}، صافي حيدناها ليك. سمحي لينا، إلا بدلتي رايك مرحبا بيك فأي وقت ❤️`,
+                priceList:'عندنا ${W} 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور لجميع المدن'
+            },
+            la: {
+                salam:`slm ${W} ❤️ mrhba bik f Trumi Night Confessions. chnu bghiti?`,
+                salamBack:(n)=>`slm ${n} ❤️ mrhba bik 3awtani. chnu bghiti ${W}?`,
+                askProduct:`chnu huwa l produit li 3jbek ${W}? 😍`,
+                askMakeupChoice:'wakha ${W} 💕 wach bghiti dyal 200 dh (30 piece) wla dyal 100 dh (15 piece)? w tawsil fabour',
+                askBlackChoice:'wakha ${W}, wach bghiti black mzyan b 130 dh wla black 3adi b 50 dh?',
+                askInfo:(p,pr)=>`wakha ${W} 😍 ${p} b ${pr} dh w tawsil fabour. sifti liya smiytek w lmdina w nmra dyalk`,
+                confirm:(n,c,ph,p,pr)=>`wakha ${W} ❤️ l commande dyalk hiya: ${n}, ${c}, nmra ${ph}, ${p} b ${pr} dh w tawsil fabour. ghadi n3ayto lik bach n2akdo. chokran lik`,
+                bye:'mrhba bik f ay wa9t ${W} ❤️ chokran lik',
+                ack:(n)=>`wakha ${W} ❤️ safi l commande tsejlat, ghadi n3ayto lik bach n2akdo. bghiti chi haja akhra?`,
+                delivered:(n)=>`bse7tek ${W} ❤️ lah ybarek fik. chokran 3la ti9tek, ila 7tajiti chi haja mrhba bik f ay wa9t`,
+                cancelled:(n)=>`wakha ${W}, safi 7yednaha lik. sm7i lina, ila bedelti rayek mrhba bik f ay wa9t ❤️`,
+                priceList:'3ndna ${W} 😍:\nmechta harariya 150 dh\nblack mzyan 130 dh\nblack 3adi 50 dh\npack makeup 30 piece 200 dh\npack makeup 15 piece 100 dh\npack makeup + black 250 dh\nw tawsil fabour ljami3 lmodon'
+            },
+            fr: {
+                salam:`Bonjour ${W} ❤️ bienvenue chez Trumi Night Confessions. Que souhaitez-vous?`,
+                salamBack:(n)=>`Bonjour ${n} ❤️ bienvenue à nouveau. Souhaitez-vous quelque chose ${W}?`,
+                askProduct:`Quel produit vous a plu ${W}? 😍`,
+                askMakeupChoice:'D’accord ${W} 💕 Voulez-vous celui de 200 dh (30 pièces) ou celui de 100 dh (15 pièces)? La livraison est gratuite',
+                askBlackChoice:'D’accord ${W}, voulez-vous le black mzyan à 130 dh ou le black 3adi à 50 dh?',
+                askInfo:(p,pr)=>`D’accord ${W} 😍 ${p} à ${pr} dh et livraison gratuite. Envoie-moi ton nom, ta ville et ton numéro`,
+                confirm:(n,c,ph,p,pr)=>`D’accord ${W} ❤️ ta commande est: ${n}, ${c}, numéro ${ph}, ${p} à ${pr} dh et livraison gratuite. On va t’appeler pour confirmer. Merci`,
+                bye:'Bienvenue à tout moment ${W} ❤️ Merci',
+                ack:(n)=>`D’accord ${W} ❤️ ta commande est enregistrée, on va t’appeler pour confirmer. Tu veux autre chose?`,
+                delivered:(n)=>`Bse7tek ${W} ❤️ merci beaucoup pour ta confiance. Si tu as besoin de quelque chose, bienvenue à tout moment`,
+                cancelled:(n)=>`D’accord ${W}, ta commande est annulée. Désolée, si tu changes d’avis bienvenue à tout moment ❤️`,
+                priceList:'Nous avons ${W} 😍:\nBrosse chauffante 150 dh\nBlack mzyan 130 dh\nBlack 3adi 50 dh\nPack makeup 30 pièces 200 dh\nPack makeup 15 pièces 100 dh\nPack makeup + black 250 dh\nEt livraison gratuite partout'
+            }
+        };
+        let L = R[lang] || R.la;
+        if (normText.includes('وصلاتني') || normText.includes('وصلات') || normText.includes('وصلني') || normText.includes('وصلت') || normText.includes('جاتني') || normText.includes('جات') || normText.includes('recu') || normText.includes('arrive')) {
+            await updateSheetStatus(user.phone || id, user.name, 'وصلاتها - بصحتها');
+            user.ordered = false; user.delivered = true; saveUsers();
+            await reply(L.delivered(user.name)); return;
+        }
+        if (normText.includes('مبقيتش بغيت') || normText.includes('مبغيت') || normText.includes('مبغاتهاش') || normText.includes('مبغيتاش') || normText.includes('ما بغيت') || normText.includes('مابغيت') || normText.includes('حيدها') || normText.includes('حيديها') || normText.includes('لغي') || normText.includes('كنسلي') || normText.includes('annuler') || normText.includes('je ne veux plus')) {
+            await updateSheetStatus(user.phone || id, user.name, 'مبغاتهاش - ملغية');
+            user.ordered = false; user.product = null; user.waitingInfo = false; saveUsers();
+            await reply(L.cancelled(user.name)); return;
+        }
+        if (['اك','ok','واخا','صافي','مزيان','اه','اييه','oui','daccord','okay','تمام','وخا'].includes(normText) || normText === 'اك' || normText.startsWith('اك ')) {
+            await reply(L.ack(user.name)); saveUsers(); return;
+        }
+        if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText.includes('coucou') || normText.includes('hi') || normText.includes('hello')) {
+            if (user.name) { await reply(L.salamBack(user.name)); } else { await reply(L.salam); }
+            saveUsers(); return;
+        }
+        if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(L.bye); saveUsers(); return; }
+        if (normText.includes('بغيت') || normText.includes('bghit') || normText.includes('je veux') || normText.includes('نكمندي') || normText.includes('نكوموندي') || normText.includes('commander') || normText.includes('كمندي')) {
+            let foundOrder = detectProduct(normText);
+            if (foundOrder === 'NEED_CHOICE') { await reply(L.askMakeupChoice); return; }
+            if (foundOrder === 'NEED_BLACK_CHOICE') { await reply(L.askBlackChoice); return; }
+            if (foundOrder) { user.product = foundOrder; user.waitingInfo = true; await reply(L.askInfo(foundOrder, PRODUCTS[foundOrder])); saveUsers(); return; }
+            await reply(L.askProduct); return;
+        }
+        if (normText.includes('صيفط') || normText.includes('sift') || normText.includes('شنو') || normText.includes('chnu') || normText.includes('ثمن') || normText.includes('شحال') || normText.includes('taman') || normText.includes('chhal') || normText.includes('prix') || normText.includes('combien') || normText.includes('liste') || normText.includes('list') || normText.includes('عند') || normText.includes('كتبيعو') || normText.includes('كتبيع')) {
+            await reply(L.priceList); return;
+        }
+        let found = detectProduct(normText);
+        if (found === 'NEED_CHOICE') { await reply(L.askMakeupChoice); return; }
+        if (found === 'NEED_BLACK_CHOICE') { await reply(L.askBlackChoice); return; }
+        if (found) { user.product = found; user.waitingInfo = true; await reply(L.askInfo(found, PRODUCTS[found])); saveUsers(); return; }
+        if (normText.includes('توصيل') || normText.includes('tawsil') || normText.includes('livraison')) { await reply(lang==='fr' ? 'La livraison est gratuite partout' : lang==='ar' ? 'التوصيل فابور لجميع المدن' : 'tawsil fabour ljami3 lmodon'); return; }
+        if (normText.includes('تاني') || normText.includes('tani') || normText.includes('اخر') || normText.includes('akhor')) { await reply(L.askProduct); return; }
+        if (user.waitingInfo && user.product) {
+            let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
+            let phone = phoneMatch ? phoneMatch[0] : null;
+            if (phone && rawText.length > 15) {
+                let textWithoutPhone = rawText.replace(phone, '').replace(/نمرتي|نمرة|رقم|هاتف|num|numero|tel/gi, '').trim();
+                textWithoutPhone = textWithoutPhone.replace(/[,،.]/g, ' ').replace(/\s+/g, ' ').trim();
+                let words = textWithoutPhone.split(' ').filter(w=>w);
+                let name = 'غير محدد';
+                let city = 'غير محدد';
+                if (words.length >= 2) { name = words.slice(0, 2).join(' '); city = words.slice(2).join(' ') || 'غير محدد'; }
+                else if (words.length === 1) { name = words[0]; }
+                user.name = name; user.city = city; user.phone = phone; user.ordered = true; user.lastProduct = user.product; user.waitingInfo = false;
+                let gName = detectGenderFromName(name);
+                if (gName) user.gender = gName;
+                saveUsers();
+                await saveToSheet({ name, city, phone, product: user.product, price: PRODUCTS[user.product] }, 'جديدة');
+                let confirmMsg = L.confirm(name, city, phone, user.product, PRODUCTS[user.product]);
+                if (user.gender === 'male') confirmMsg = confirmMsg.replace('زين', 'خويا');
+                await reply(confirmMsg);
+                return;
+            } else {
+                await reply(lang==='fr' ? 'D’accord. Envoie-moi ton nom, ta ville et ton numéro, exemple: Fatima Zahra, Fès Bensouda, 0775123456' : lang==='ar' ? 'واخا، صيفطي ليا سميتك و المدينة و النمرة ديالك فميساج واحد، مثال: فاطمة الزهراء، فاس بنسودة، 0775123456' : 'wakha, sifti liya smiytek w lmdina w nmra dyalk f msg wa7ed');
+                return;
+            }
+        }
+        let aiReply = await askAI(rawText, lang, gender);
+        if (aiReply) { await reply(aiReply); return; }
+        await reply(L.salam);
+    } catch(err){ console.log('خطأ:', err); }
+}
+
+async function startBot() {
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info');
+    sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Trumi Bot', 'Chrome', '1.0'] });
+    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('connection.update', (update) => {
+        const { connection, lastDisconnect, qr } = update;
+        if (qr) { lastQR = qr; console.log('QR جديد - سكانيه'); }
+        if (connection === 'close') {
+            isReady = false;
+            const shouldReconnect = lastDisconnec
