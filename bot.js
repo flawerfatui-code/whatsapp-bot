@@ -10,12 +10,37 @@ let lastQR = '';
 let isReady = false;
 let sock = null;
 
-app.get('/', async (req, res) => {
+// --- صفحة QR خفيفة ---
+app.get('/', (req, res) => {
   if (isReady) return res.send('<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>');
-  if (!lastQR) return res.send('<h1 style="text-align:center">⏳ كنوجد QR... عاود رفرشي</h1><script>setTimeout(()=>location.reload(),3000)</script>');
-  const img = await qrcode.toDataURL(lastQR);
-  res.send(`<div style="text-align:center"><h1>سكاني هاد QR بواتساب</h1><img src="${img}" style="width:300px;height:300px"><script>setTimeout(()=>location.reload(),20000)</script></div>`);
+  res.send(`
+    <div style="text-align:center;font-family:sans-serif">
+      <h2>سكاني هاد QR بواتساب</h2>
+      <img id="qr" src="" style="width:300px;height:300px;border:1px solid #ddd">
+      <p id="msg">كنوجد QR...</p>
+      <script>
+        async function loadQR(){
+          try{
+            const r = await fetch('/qr.json');
+            const d = await r.json();
+            if(d.ready){ document.body.innerHTML = '<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>'; return; }
+            if(d.qr){ document.getElementById('qr').src = d.qr; document.getElementById('msg').innerText = 'QR جديد - سكانيه دابا'; }
+          }catch(e){}
+        }
+        loadQR();
+        setInterval(loadQR, 8000);
+      </script>
+    </div>
+  `);
 });
+
+app.get('/qr.json', async (req, res) => {
+  if (isReady) return res.json({ ready: true });
+  if (!lastQR) return res.json({ qr: null });
+  const img = await qrcode.toDataURL(lastQR);
+  res.json({ qr: img });
+});
+
 app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
 const SHEET_WEBHOOK_URL = 'حطي هنا الليان ديال Sheets';
