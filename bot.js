@@ -1,11 +1,12 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage } = require('@whiskeysockets/baileys');
 const qrcode = require('qrcode');
+const qrcodeTerminal = require('qrcode-terminal');
 const Groq = require('groq-sdk');
 const fs = require('fs');
 const pino = require('pino');
 const express = require('express');
 const app = express();
-const PORT = process.env.SERVER_PORT || process.env.PORT || 3000;
+const PORT = 25646;
 let lastQR = '';
 let isReady = false;
 let sock = null;
@@ -108,7 +109,7 @@ async function startBot() {
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
-    if (qr) { lastQR = qr; console.log('QR جديد - سكانيه'); }
+    if (qr) { lastQR = qr; console.log('QR جديد - سكانيه'); qrcodeTerminal.generate(qr, { small: true }); }
     if (connection === 'close') { isReady = false; const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut; console.log('تقطع الاتصال، كنعاود نربط...', shouldReconnect); if (shouldReconnect) startBot(); else { if (fs.existsSync('auth_info')) fs.rmSync('auth_info', { recursive: true, force: true }); startBot(); } }
     if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
   });
