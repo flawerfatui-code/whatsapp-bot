@@ -42,7 +42,7 @@ app.get('/qr.json', async (req, res) => {
 
 app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
-const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbx76TLC9x8s0d8i9x4p7Pohq7Zx9AxvbHuxTMrHy13YwQedptrn_HmC4HeC5iRdiEuAgw/exec';
+const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbyz5LldBkH0jX1FO0PtZEYUUrUgkxT_J9oBRn-cn0OtOJH3o-KcoA10hKHcYf_rGgo26Q/exec';
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
 
 const SHOP = 'Brund Shop';
@@ -62,8 +62,8 @@ function detectLang(raw, norm){ const fr = ['bonjour','salut','je veux','command
 
 async function saveToSheet(order, status = 'جديدة'){
   try {
-    if (!SHEET_WEBHOOK_URL) return;
-    await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: order.name, city: order.city, phone: order.phone, product: order.product, price: order.price }) });
+    const url = SHEET_WEBHOOK_URL + '?name=' + encodeURIComponent(order.name) + '&phone=' + encodeURIComponent(order.phone) + '&city=' + encodeURIComponent(order.city) + '&product=' + encodeURIComponent(order.product);
+    await fetch(url);
     console.log('تسجلات فـ Sheet ✅', order.name);
   } catch(e){ console.log('خطأ Sheet:', e); }
 }
