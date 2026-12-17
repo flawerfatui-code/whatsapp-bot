@@ -4,7 +4,9 @@
   "main": "bot.js",
   "dependencies": {
     "@whiskeysockets/baileys": "latest",
+    "express": "latest",
     "groq-sdk": "latest",
-    "pino": "latest"
+    "pino": "latest",
+    "qrcode": "latest"
   }
 }
