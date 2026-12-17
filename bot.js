@@ -20,7 +20,7 @@ app.get('/', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbxULwJ68g_3U80UIrqkB23cloDeeL4ASM0JiHcp_GEUvPV4pL87J-0QMw1vRRT9p2fhtg/exec';
+const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwOmIYYXegA0gzEdbAWeaPItxEmU53qLteBLjw2hPFkbQFG0T2EmepDPNVyxrPfyS1V6w/exec';
 const PRODUCT = 'مكبر الشاشة';
 const PRICE = 69;
 
@@ -29,7 +29,6 @@ try { if (fs.existsSync('users.json')) { let s = JSON.parse(fs.readFileSync('use
 function saveUsers() { try { fs.writeFileSync('users.json', JSON.stringify(Object.fromEntries(users), null, 2)); } catch(e){} }
 function normalize(text) { return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
 
-// غير السمية بوحدها، بلا مدينة و بلا نمرة - غير أول جوج كلمات
 function getShortName(fullName){
   if(!fullName) return '';
   let clean = fullName.replace(/فاس|بنسودة|سلا|كازا|مراكش|طنجة|الرباط|مكناس|اكادير|وجدة/gi,'').replace(/نمرتي|نمرة|رقمي|0[6-7][0-9\s\-]{8,}/g,'').replace(/\s+/g,' ').trim();
@@ -39,9 +38,10 @@ function getShortName(fullName){
 
 async function saveToSheet(order){
   try {
-    await fetch(GOOGLE_SHEET_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ date: new Date().toLocaleDateString('en-GB') + ' ' + new Date().toLocaleTimeString('en-GB'), name: order.name, city: order.city, phone: order.phone, product: order.product, price: order.price + ' درهم', status: 'جديدة' }) });
-    console.log('✅ تسجلات فـ Google Sheet');
-  } catch(e){ console.log('خطأ فـ Sheet:', e); }
+    let res = await fetch(GOOGLE_SHEET_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ date: new Date().toLocaleDateString('en-GB') + ' ' + new Date().toLocaleTimeString('en-GB'), name: order.name, city: order.city, phone: order.phone, product: order.product, price: order.price + ' درهم', status: 'جديدة' }) });
+    let txt = await res.text();
+    console.log('✅ Sheet رد:', txt);
+  } catch(e){ console.log('❌ خطأ فـ Sheet:', e); }
 }
 
 function parseAllInOne(rawText){
