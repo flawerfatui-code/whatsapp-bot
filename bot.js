@@ -1,23 +1,7 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage } = require('@whiskeysockets/baileys');
-const qrcode = require('qrcode');
 const Groq = require('groq-sdk');
 const fs = require('fs');
 const pino = require('pino');
-const express = require('express');
-const app = express();
-const PORT = process.env.SERVER_PORT || 25646;
-let lastQR = '';
-let isReady = false;
-let sock = null;
-let processedIds = new Set();
-
-app.get('/', async (req, res) => {
-  if (isReady) return res.send('<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>');
-  if (!lastQR) return res.send('<h1 style="text-align:center">⏳ كنوجد QR... عاود رفرشي</h1><script>setTimeout(()=>location.reload(),2000)</script>');
-  const img = await qrcode.toDataURL(lastQR);
-  res.send(`<div style="text-align:center"><h1>سكاني هاد QR بواتساب</h1><img src="${img}" style="width:300px;height:300px"><p>إلا ما لحقتيش، وحدة أخرى غادي تطلع ديريكت</p><script>setTimeout(()=>location.reload(),5000)</script></div>`);
-});
-app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
 const GOOGLE_SHEET_URL = 'https://script.google.com/macros/s/AKfycbwOmIYYXegA0gzEdbAWeaPItxEmU53qLteBLjw2hPFkbQFG0T2EmepDPNVyxrPfyS1V6w/exec';
@@ -117,24 +101,20 @@ async function handleMessage(from, rawText, reply) {
 
 async function startBot() {
   const { state, saveCreds } = await useMultiFileAuthState('auth_info');
-  sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Screen Bot', 'Chrome', '1.0'] });
+  sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: true, browser: ['Screen Bot', 'Chrome', '1.0'] });
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
-    if (qr) { lastQR = qr; console.log('QR جديد'); }
     if (connection === 'close') { 
-      isReady = false; 
       console.log('🔄 البوت تقطع، كيعاود يتشعل بوحدو...');
       setTimeout(() => startBot(), 3000);
     }
-    if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
+    if (connection === 'open') { console.log('الروبوت خدام دابا ✅'); }
   });
   sock.ev.on('messages.upsert', async ({ messages }) => {
     for (const m of messages) {
       try {
         if (!m.message || m.key.fromMe) continue; if (m.key.remoteJid === 'status@broadcast') continue;
-        if (processedIds.has(m.key.id)) continue;
-        processedIds.add(m.key.id); if (processedIds.size > 200) processedIds.clear();
         const from = m.key.remoteJid; let rawText = m.message.conversation || m.message.extendedTextMessage?.text || '';
         if (m.message.audioMessage || m.message.pttMessage) { try { const stream = await downloadContentFromMessage(m.message.audioMessage || m.message.pttMessage, 'audio'); let chunks = []; for await (const chunk of stream) chunks.push(chunk); fs.writeFileSync('audio.ogg', Buffer.concat(chunks)); const tr = await groq.audio.transcriptions.create({ file: fs.createReadStream('audio.ogg'), model: 'whisper-large-v3', language: 'ar', response_format: 'text' }); rawText = tr; } catch(e) { await sock.sendMessage(from, { text: 'سمحي ليا، ما سمعتش مزيان، عاودي صيفطي الميساج الصوتي' }); continue; } }
         if (!rawText) continue;
