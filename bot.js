@@ -16,7 +16,9 @@ app.get('/', async (req, res) => {
   res.send(`<div style="text-align:center"><h1>سكاني هاد QR بواتساب</h1><img src="${img}" style="width:300px;height:300px"><script>setTimeout(()=>location.reload(),20000)</script></div>`);
 });
 app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
-const SHEET_WEBHOOK_URL = 'حطي هنا الليان ديال Sheets';
+
+// ===== هنا حطي ليان ديال Apps Script ديال Google Sheet =====
+const SHEET_WEBHOOK_URL = 'حطي هنا ليان ديال Apps Script';
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح الجديد ديال Groq' });
 const PRODUCTS = { 'مشطة حرارية': 150, 'بلاك مزيان': 130, 'بلاك عادي': 50, 'باك ديال المكياج فيه 30 بياسة': 200, 'باك مكياج 15 بياسة': 100, 'باك مكياج + بلاك': 250 };
 let users = new Map();
@@ -39,8 +41,25 @@ function detectProduct(norm){
   if (norm.includes('بلاك عادي') || norm.includes('black 3adi')) return 'بلاك عادي';
   if (norm.includes('بلاك') || norm.includes('black')) return 'NEED_BLACK_CHOICE'; return null;
 }
-async function saveToSheet(order, status = 'جديدة'){ const data = { 'السمية': order.name, 'المدينة + العنوان': order.city, 'النمرة': order.phone, 'البرودوي': order.product, 'الثمن': order.price + ' درهم', 'التاريخ': new Date().toLocaleDateString('en-GB'), 'الحالة': status }; try { let all = []; if (fs.existsSync('orders.json')) all = JSON.parse(fs.readFileSync('orders.json','utf8')); all.push({...data, time: new Date().toISOString()}); fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } catch(e){} try { if (!SHEET_WEBHOOK_URL || SHEET_WEBHOOK_URL.includes('حطي هنا')) return; await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) }); } catch(e){} }
-async function updateSheetStatus(phone, name, newStatus){ try { if (fs.existsSync('orders.json')) { let all = JSON.parse(fs.readFileSync('orders.json','utf8')); for (let o of all) { if (o['النمرة'] === phone) o['الحالة'] = newStatus; } fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } } catch(e){} try { if (!SHEET_WEBHOOK_URL || SHEET_WEBHOOK_URL.includes('حطي هنا')) return; await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action: 'update', 'النمرة': phone, 'السمية': name, 'الحالة': newStatus }) }); } catch(e){} }
+
+// ===== هادي هي البلاصة اللي تصححات باش ترتبط مع Google Sheet ديالك =====
+async function saveToSheet(order, status = 'جديدة'){
+  const data = {
+    'Date': new Date().toLocaleDateString('en-GB'),
+    'Nom Complet': order.name,
+    'Ville': order.city,
+    'Telephone': order.phone,
+    'Produit': order.product,
+    'Confirmation': status,
+    'Note': order.price + ' درهم'
+  };
+  try { let all = []; if (fs.existsSync('orders.json')) all = JSON.parse(fs.readFileSync('orders.json','utf8')); all.push({...data, time: new Date().toISOString()}); fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } catch(e){}
+  try { if (!SHEET_WEBHOOK_URL || SHEET_WEBHOOK_URL.includes('حطي هنا')) return; await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) }); } catch(e){ console.log('Sheet error', e); }
+}
+async function updateSheetStatus(phone, name, newStatus){
+  try { if (fs.existsSync('orders.json')) { let all = JSON.parse(fs.readFileSync('orders.json','utf8')); for (let o of all) { if (o['Telephone'] === phone) o['Confirmation'] = newStatus; } fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } } catch(e){}
+  try { if (!SHEET_WEBHOOK_URL || SHEET_WEBHOOK_URL.includes('حطي هنا')) return; await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action: 'update', 'Telephone': phone, 'Nom Complet': name, 'Confirmation': newStatus }) }); } catch(e){}
+}
 async function askAI(userText, lang, gender){ try{ const w = wordFor(gender, lang); const inst = lang==='fr' ? `Réponds en français simple, poliment.` : `جاوب غير بالدارجة المغربية، بحال بنت مغربية كتهضر مع صاحبتها، بطريقة زوينة و حنينة و قصيرة. ممنوع تجاوب بالعربية الفصحى، ممنوع تقول المرجو و سوف و تفضل. قول زين بلا ديالي للبنت، و قول خويا للدري. ممنوع تقول زين ديالي.`; const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [ { role:'system', content: `${inst} كتبيعي: مشطة حرارية 150dh, بلاك مزيان 130dh, بلاك عادي 50dh, باك مكياج 30 بياسة 200dh, باك 15 بياسة 100dh, باك مكياج + بلاك 250dh. التوصيل فابور. نادي عليه بـ ${w}.` }, { role:'user', content: userText } ], temperature: 0.7, max_tokens: 200 }); return chat.choices[0].message.content; }catch(e){ return null; } }
 async function handleMessage(from, rawText, reply) {
   try{
