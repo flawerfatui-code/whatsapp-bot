@@ -5,6 +5,7 @@ const fs = require('fs');
 const pino = require('pino');
 const express = require('express');
 const app = express();
+// كيخدم على بورت الهوستينغ 25646، و إلا ما لقاهش كيخدم على 3000
 const PORT = process.env.SERVER_PORT || process.env.PORT || 3000;
 let lastQR = '';
 let isReady = false;
@@ -69,7 +70,6 @@ async function handleMessage(from, rawText, reply) {
     let user = users.get(from);
     let displayName = getShortName(user.name);
 
-    // 1 - إلا كان كيتسنى المعلومات فميساج واحد
     if (user.step === 'ask_all') {
       let parsed = parseAllInOne(rawText);
       if (!parsed.phone) { await reply(`عافاك، ما لقيتش النمرة فالميساج ❤️\nعاود صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`); return; }
@@ -79,7 +79,6 @@ async function handleMessage(from, rawText, reply) {
       user.step = 'done'; saveUsers(); return;
     }
 
-    // 2 - إلا صيفط نمرة نيشان بلا ما يقول بغيت نكموندي، حسبها كموند
     if (/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/.test(rawText) && user.step !== 'done') {
       let parsed = parseAllInOne(rawText);
       if (parsed.phone) {
@@ -90,21 +89,18 @@ async function handleMessage(from, rawText, reply) {
       }
     }
 
-    // 3 - شنو كتبيعو / شحال الثمن - كيبقى كيتسنى المعلومات من بعدها
     if (normText.includes('كتبيع') || normText.includes('تبيع') || normText.includes('شنو عند') || normText.includes('اش عند') || normText.includes('شنو كاين') || normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal')) {
       user.step = 'ask_all'; saveUsers();
       await reply(`عندنا مكبر الشاشة 😍\n\nبـ 69 درهم فقط و التوصيل فابور\nكيكبر ليك الشاشة ديال التليفون، مزيان للأفلام و الفيديوات.\n\nإلا كنتي مهتم، صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
       return;
     }
 
-    // 4 - بغيت نكموندي - كيطلب كلشي فميساج واحد، بلا مثال ديال كليان حقيقي
     if (normText.includes('نكموندي') || normText.includes('نكوموندي') || normText.includes('بغيت') || normText.includes('مهتم') || normText.includes('bghit') || normText.includes('commander') || normText.includes('je veux')) {
       user.step = 'ask_all'; saveUsers();
       await reply(`واخا 😍 ${PRODUCT} ب ${PRICE} درهم و التوصيل فابور.\nباش نأكدو الكموند، صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
       return;
     }
 
-    // 5 - السلام - غير السمية بوحدها، و "شنو حب الخاطر" ماشي "شنو بغيتي"
     if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText === 'hi') {
       user.step = 'start';
       await reply(displayName ? `مرحبا ${displayName} ❤️ شنو حب الخاطر؟` : `مرحبا ❤️ شنو حب الخاطر؟`);
