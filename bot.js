@@ -5,7 +5,6 @@ const fs = require('fs');
 const pino = require('pino');
 const express = require('express');
 const app = express();
-// كيخدم على بورت الهوستينغ 25646، و إلا ما لقاهش كيخدم على 3000
 const PORT = process.env.SERVER_PORT || process.env.PORT || 3000;
 let lastQR = '';
 let isReady = false;
@@ -14,9 +13,9 @@ let processedIds = new Set();
 
 app.get('/', async (req, res) => {
   if (isReady) return res.send('<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>');
-  if (!lastQR) return res.send('<h1 style="text-align:center">⏳ كنوجد QR... عاود رفرشي</h1><script>setTimeout(()=>location.reload(),3000)</script>');
+  if (!lastQR) return res.send('<h1 style="text-align:center">⏳ كنوجد QR... عاود رفرشي</h1><script>setTimeout(()=>location.reload(),2000)</script>');
   const img = await qrcode.toDataURL(lastQR);
-  res.send(`<div style="text-align:center"><h1>سكاني هاد QR بواتساب</h1><img src="${img}" style="width:300px;height:300px"><script>setTimeout(()=>location.reload(),20000)</script></div>`);
+  res.send(`<div style="text-align:center"><h1>سكاني هاد QR بواتساب</h1><img src="${img}" style="width:300px;height:300px"><p>إلا ما لحقتيش، وحدة أخرى غادي تطلع ديريكت</p><script>setTimeout(()=>location.reload(),5000)</script></div>`);
 });
 app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
@@ -102,7 +101,7 @@ async function handleMessage(from, rawText, reply) {
     }
 
     if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText === 'hi') {
-      user.step = 'start';
+      if (user.step === 'done') user.step = 'start';
       await reply(displayName ? `مرحبا ${displayName} ❤️ شنو حب الخاطر؟` : `مرحبا ❤️ شنو حب الخاطر؟`);
       return;
     }
@@ -123,7 +122,11 @@ async function startBot() {
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
     if (qr) { lastQR = qr; console.log('QR جديد'); }
-    if (connection === 'close') { isReady = false; const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut; if (shouldReconnect) startBot(); else { if (fs.existsSync('auth_info')) fs.rmSync('auth_info', { recursive: true, force: true }); startBot(); } }
+    if (connection === 'close') { 
+      isReady = false; 
+      console.log('🔄 البوت تقطع، كيعاود يتشعل بوحدو...');
+      setTimeout(() => startBot(), 3000);
+    }
     if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
   });
   sock.ev.on('messages.upsert', async ({ messages }) => {
