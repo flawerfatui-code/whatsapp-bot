@@ -11,6 +11,7 @@ let isReady = false;
 let sock = null;
 
 app.get('/', async (req, res) => {
+  console.log('واحد دخل للصفحة - isReady:', isReady, 'lastQR:', lastQR ? 'كاين' : 'ماكاينش');
   if (isReady) return res.send('<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>');
   if (!lastQR) return res.send('<h1 style="text-align:center">⏳ كنوجد QR... عاود رفرشي</h1><script>setTimeout(()=>location.reload(),3000)</script>');
   const img = await qrcode.toDataURL(lastQR);
@@ -24,7 +25,6 @@ const PRODUCTS = { 'مشطة حرارية': 150, 'بلاك مزيان': 130, 'ب
 let users = new Map();
 try { if (fs.existsSync('users.json')) { let s = JSON.parse(fs.readFileSync('users.json','utf8')); users = new Map(Object.entries(s)); } } catch(e){}
 function saveUsers() { try { fs.writeFileSync('users.json', JSON.stringify(Object.fromEntries(users), null, 2)); } catch(e){} }
-
 function normalize(text) { return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function isArabic(t){ return /[\u0600-\u06FF]/.test(t); }
 function detectLang(raw, norm){ const fr = ['bonjour','salut','je veux','commander','prix','livraison','produit','merci','combien','disponible','pack','recu','annuler']; if (fr.some(w=>norm.includes(w))) return 'fr'; if (isArabic(raw)) return 'ar'; return 'la'; }
@@ -37,13 +37,11 @@ function detectProduct(norm){
   if (norm.includes('بلاك عادي') || norm.includes('black 3adi')) return 'بلاك عادي';
   if (norm.includes('بلاك') || norm.includes('black')) return 'NEED_BLACK_CHOICE'; return null;
 }
-
 function saveOrder(order, status = 'جديدة'){
   const data = { 'السمية': order.name, 'المدينة': order.city, 'النمرة': order.phone, 'البرودوي': order.product, 'الثمن': order.price + ' درهم', 'التاريخ': new Date().toLocaleDateString('en-GB'), 'الحالة': status, time: new Date().toISOString() };
   try { let all = []; if (fs.existsSync('orders.json')) all = JSON.parse(fs.readFileSync('orders.json','utf8')); all.push(data); fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } catch(e){ console.log(e); }
   console.log('✅ كموند جديدة:', data);
 }
-
 async function handleMessage(from, rawText, reply) {
   try{
     if(!rawText) return; let normText = normalize(rawText); let lang = detectLang(rawText, normText);
@@ -80,25 +78,31 @@ async function handleMessage(from, rawText, reply) {
 }
 
 async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState('auth_info');
-  sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Trumi Bot', 'Chrome', '1.0'] });
-  sock.ev.on('creds.update', saveCreds);
-  sock.ev.on('connection.update', (update) => {
-    const { connection, lastDisconnect, qr } = update;
-    if (qr) { lastQR = qr; console.log('QR جديد'); }
-    if (connection === 'close') { isReady = false; const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut; if (shouldReconnect) startBot(); else { if (fs.existsSync('auth_info')) fs.rmSync('auth_info', { recursive: true, force: true }); startBot(); } }
-    if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
-  });
-  sock.ev.on('messages.upsert', async ({ messages }) => {
-    for (const m of messages) {
-      try {
-        if (!m.message || m.key.fromMe) continue; if (m.key.remoteJid === 'status@broadcast') continue;
-        const from = m.key.remoteJid; let rawText = m.message.conversation || m.message.extendedTextMessage?.text || '';
-        if (m.message.audioMessage || m.message.pttMessage) { try { const stream = await downloadContentFromMessage(m.message.audioMessage || m.message.pttMessage, 'audio'); let chunks = []; for await (const chunk of stream) chunks.push(chunk); fs.writeFileSync('audio.ogg', Buffer.concat(chunks)); const tr = await groq.audio.transcriptions.create({ file: fs.createReadStream('audio.ogg'), model: 'whisper-large-v3', language: 'ar', response_format: 'text' }); rawText = tr; } catch(e) { await sock.sendMessage(from, { text: 'سمحي ليا، ما سمعتش مزيان، عاودي صيفطي الميساج الصوتي' }); continue; } }
-        if (!rawText) continue;
-        await handleMessage(from, rawText.trim(), async (txt) => { await sock.sendMessage(from, { text: txt }); });
-      } catch(e) { console.log('خطأ:', e); }
-    }
-  });
+  console.log('--- كنبدا البوت ---');
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState('auth_info');
+    console.log('auth_info واجد');
+    sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Trumi Bot', 'Chrome', '1.0'] });
+    console.log('sock تصاوب');
+    sock.ev.on('creds.update', saveCreds);
+    sock.ev.on('connection.update', (update) => {
+      console.log('connection.update:', JSON.stringify({ connection: update.connection, hasQR: !!update.qr, lastDisconnect: update.lastDisconnect?.error?.message }));
+      const { connection, lastDisconnect, qr } = update;
+      if (qr) { lastQR = qr; console.log('✅ QR جديد تولد'); }
+      if (connection === 'close') { isReady = false; const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut; console.log('تقطع، كنعاود نربط...', shouldReconnect); if (shouldReconnect) startBot(); else { if (fs.existsSync('auth_info')) fs.rmSync('auth_info', { recursive: true, force: true }); startBot(); } }
+      if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
+    });
+    sock.ev.on('messages.upsert', async ({ messages }) => {
+      for (const m of messages) {
+        try {
+          if (!m.message || m.key.fromMe) continue; if (m.key.remoteJid === 'status@broadcast') continue;
+          const from = m.key.remoteJid; let rawText = m.message.conversation || m.message.extendedTextMessage?.text || '';
+          if (m.message.audioMessage || m.message.pttMessage) { try { const stream = await downloadContentFromMessage(m.message.audioMessage || m.message.pttMessage, 'audio'); let chunks = []; for await (const chunk of stream) chunks.push(chunk); fs.writeFileSync('audio.ogg', Buffer.concat(chunks)); const tr = await groq.audio.transcriptions.create({ file: fs.createReadStream('audio.ogg'), model: 'whisper-large-v3', language: 'ar', response_format: 'text' }); rawText = tr; } catch(e) { await sock.sendMessage(from, { text: 'سمحي ليا، ما سمعتش مزيان، عاودي صيفطي الميساج الصوتي' }); continue; } }
+          if (!rawText) continue;
+          await handleMessage(from, rawText.trim(), async (txt) => { await sock.sendMessage(from, { text: txt }); });
+        } catch(e) { console.log('خطأ:', e); }
+      }
+    });
+  } catch(e) { console.log('❌ خطأ فـ startBot:', e); }
 }
 startBot();
