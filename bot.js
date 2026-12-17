@@ -1,16 +1,12 @@
 const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
-const qrcode = require('qrcode-terminal');
 const Groq = require('groq-sdk');
 const fetch = require('node-fetch');
 
 const groq = new Groq({ apiKey: 'حطي هنا مفتاح Groq ديالك' });
 
-const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxUt29l66SnFLe1Dy63gYgaRaNneRluJI6XDevKfI_UHkzgohDwRgWC4orTQwNri4LLQg/exec';
+const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbzCCMHHdBU2JTBXSLysuJlFVnxzzEexoEZUnwtkkv3zG8GPShE0sos4YNiq9HWOnHH6Jw/exec';
 
-const products = [
-  { id: 1, name: 'المنتج الأول', price: 169 },
-  { id: 2, name: 'المنتج الثاني', price: 99 },
-];
+const PRODUCT = { name: 'مكبر الشاشة', price: 69 };
 
 let orders = {};
 
@@ -24,7 +20,7 @@ async function sendToSheet(order) {
       address: order.address || '',
       product: order.product || '',
       qty: String(order.qty || 1),
-      price: String(order.price || 0),
+      price: String(order.price || 69),
     });
     const url = SHEET_WEBHOOK_URL + '?' + params.toString();
     console.log('Sending to sheet:', url);
@@ -61,24 +57,16 @@ async function startBot() {
     if (!text) return;
 
     if (!orders[from]) orders[from] = { step: 'start', id: Date.now().toString() };
-
     let order = orders[from];
     let reply = '';
 
-    if (text.toLowerCase().includes('بغيت') || order.step === 'start') {
-      reply = `مرحبا بيك في BOUTIQUE 2 ❤️\n\nعندنا:\n1 - المنتج الأول - 169 درهم\n2 - المنتج الثاني - 99 درهم\n\nشنو بغيتي تكموندي؟ كتب 1 ولا 2`;
-      order.step = 'choose_product';
-    } else if (order.step === 'choose_product') {
-      const p = products[parseInt(text) - 1];
-      if (!p) { reply = 'عافاك كتب 1 ولا 2'; }
-      else {
-        order.product = p.name;
-        order.price = p.price;
-        order.qty = 1;
-        reply = `واخا، ختاريتي ${p.name} - ${p.price} درهم\nواش باغي تكمل الطلب ديالك؟ كتب "اه"`;
-        order.step = 'confirm';
-      }
+    if (order.step === 'start') {
+      reply = `مرحبا بيك في BOUTIQUE 2 ❤️\n\nعندنا: مكبر الشاشة ب 69 درهم و التوصيل فابور\n\nواش باغي تكموندي؟ كتب "اه"`;
+      order.step = 'confirm';
     } else if (order.step === 'confirm') {
+      order.product = PRODUCT.name;
+      order.price = PRODUCT.price;
+      order.qty = 1;
       reply = 'مزيان، عطيني الاسم الكامل ديالك';
       order.step = 'name';
     } else if (order.step === 'name') {
@@ -92,9 +80,8 @@ async function startBot() {
     } else if (order.step === 'address') {
       order.address = text;
       order.phone = from.split('@')[0];
-      reply = `شكرا ${order.name} ❤️\nالطلب ديالك تسجل: ${order.product} - ${order.price} درهم\nالمدينة: ${order.city}\nالعنوان: ${order.address}\nغادي نتواصلو معاك للتأكيد.`;
+      reply = `واخا زين ❤️ الكموند ديالك هي: ${order.product} ب ${order.price} درهم و التوصيل فابور\nالاسم: ${order.name}\nالمدينة: ${order.city}\nغادي نعيطو ليك باش نأكدوها. شكرا`;
       await sendToSheet(order);
-      order.step = 'done';
       delete orders[from];
     }
 
