@@ -1,108 +1,64 @@
-const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, downloadContentFromMessage } = require('@chaeulso/baileys');
-const qrcode = require('qrcode');
-const Groq = require('groq-sdk');
-const fs = require('fs');
-const pino = require('pino');
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason } = require('@whiskeysockets/baileys');
 const express = require('express');
 const app = express();
+
 const PORT = process.env.SERVER_PORT || process.env.PORT || 3000;
-let lastQR = '';
-let isReady = false;
-let sock = null;
+const phoneNumber = "212606324522";
 
-app.get('/', async (req, res) => {
-  console.log('واحد دخل للصفحة - isReady:', isReady, 'lastQR:', lastQR ? 'كاين' : 'ماكاينش');
-  if (isReady) return res.send('<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>');
-  if (!lastQR) return res.send('<h1 style="text-align:center">⏳ كنوجد QR... عاود رفرشي</h1><script>setTimeout(()=>location.reload(),3000)</script>');
-  const img = await qrcode.toDataURL(lastQR);
-  res.send(`<div style="text-align:center"><h1>سكاني هاد QR بواتساب</h1><img src="${img}" style="width:300px;height:300px"><script>setTimeout(()=>location.reload(),20000)</script></div>`);
+app.get('/', (req, res) => {
+    res.send('الروبوت خدام دابا ✅');
 });
-app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
-const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const PRODUCTS = { 'مشطة حرارية': 150, 'بلاك مزيان': 130, 'بلاك عادي': 50, 'باك ديال المكياج فيه 30 بياسة': 200, 'باك مكياج 15 بياسة': 100, 'باك مكياج + بلاك': 250 };
-
-let users = new Map();
-try { if (fs.existsSync('users.json')) { let s = JSON.parse(fs.readFileSync('users.json','utf8')); users = new Map(Object.entries(s)); } } catch(e){}
-function saveUsers() { try { fs.writeFileSync('users.json', JSON.stringify(Object.fromEntries(users), null, 2)); } catch(e){} }
-function normalize(text) { return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/[^a-z0-9\u0600-\u06FF\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
-function isArabic(t){ return /[\u0600-\u06FF]/.test(t); }
-function detectLang(raw, norm){ const fr = ['bonjour','salut','je veux','commander','prix','livraison','produit','merci','combien','disponible','pack','recu','annuler']; if (fr.some(w=>norm.includes(w))) return 'fr'; if (isArabic(raw)) return 'ar'; return 'la'; }
-function detectProduct(norm){
-  if (norm.includes('باك') || norm.includes('bak') || norm.includes('pack')) { if (norm.includes('250') || norm.includes('بلاك') || norm.includes('black')) return 'باك مكياج + بلاك'; if (norm.includes('200') || norm.includes('30')) return 'باك ديال المكياج فيه 30 بياسة'; if (norm.includes('100') || norm.includes('15')) return 'باك مكياج 15 بياسة'; if (norm.includes('150') || norm.includes('130') || norm.includes('50')) return 'NEED_PACK_CLARIFY'; return 'NEED_CHOICE'; }
-  if (norm.includes('مشطة') || norm.includes('مشطه') || norm.includes('mchta') || norm.includes('mechta') || norm.includes('brosse') || norm.includes('lisseur')) return 'مشطة حرارية';
-  if (norm.includes('130')) return 'بلاك مزيان'; if (norm.includes('150')) return 'مشطة حرارية'; if (norm.includes('250')) return 'باك مكياج + بلاك'; if (norm.includes('200')) return 'باك ديال المكياج فيه 30 بياسة'; if (norm.includes('100')) return 'باك مكياج 15 بياسة'; if (norm.includes('50')) return 'بلاك عادي';
-  if (norm.includes('بلاك مزيان') || norm.includes('black mzyan')) return 'بلاك مزيان';
-  if ((norm.includes('مكياج') || norm.includes('makeup')) && (norm.includes('بلاك') || norm.includes('black'))) return 'باك مكياج + بلاك';
-  if (norm.includes('بلاك عادي') || norm.includes('black 3adi')) return 'بلاك عادي';
-  if (norm.includes('بلاك') || norm.includes('black')) return 'NEED_BLACK_CHOICE'; return null;
-}
-function saveOrder(order, status = 'جديدة'){
-  const data = { 'السمية': order.name, 'المدينة': order.city, 'النمرة': order.phone, 'البرودوي': order.product, 'الثمن': order.price + ' درهم', 'التاريخ': new Date().toLocaleDateString('en-GB'), 'الحالة': status, time: new Date().toISOString() };
-  try { let all = []; if (fs.existsSync('orders.json')) all = JSON.parse(fs.readFileSync('orders.json','utf8')); all.push(data); fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } catch(e){ console.log(e); }
-  console.log('✅ كموند جديدة:', data);
-}
-async function handleMessage(from, rawText, reply) {
-  try{
-    if(!rawText) return; let normText = normalize(rawText); let lang = detectLang(rawText, normText);
-    if(!users.has(from)) users.set(from,{product:null, waitingInfo:false, name:null, phone:null});
-    let user = users.get(from);
-    let W = lang==='fr' ? 'ma soeur' : lang==='la' ? 'zin' : 'زين';
-    if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText.includes('hi')) { await reply(lang==='fr' ? `Bonjour ${W} ❤️ bienvenue, chnu bghiti?` : `سلام ${W} ❤️ مرحبا بيك، شنو بغيتي؟`); return; }
-    if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(`مرحبا بيك فأي وقت ${W} ❤️`); return; }
-    if (normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal') || normText.includes('شنو عند')) { await reply(`عندنا ${W} 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور`); return; }
-    let f = detectProduct(normText);
-    if (f === 'NEED_CHOICE') { await reply(`واخا ${W} 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟`); return; }
-    if (f === 'NEED_PACK_CLARIFY') { await reply(`واخا ${W} 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟`); return; }
-    if (f === 'NEED_BLACK_CHOICE') { await reply(`واخا ${W}، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟`); return; }
-    if (f) { user.product = f; user.waitingInfo = true; saveUsers(); await reply(`واخا ${W} 😍 ${f} ب ${PRODUCTS[f]} درهم و التوصيل فابور. صيفطي ليا سميتك و المدينة و النمرة ديالك`); return; }
-    if (user.waitingInfo && user.product) {
-      let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
-      let phone = phoneMatch ? phoneMatch[0] : null;
-      if (phone && rawText.length > 15) {
-        let t = rawText.replace(phone, '').replace(/نمرتي|نمرة|رقم|هاتف|num|numero|tel/gi, '').trim().replace(/[,،.]/g, ' ').replace(/\s+/g, ' ').trim();
-        let words = t.split(' ').filter(w=>w);
-        let name = words.length >= 2 ? words.slice(0,2).join(' ') : words[0] || 'غير محدد';
-        let city = words.length >= 2 ? words.slice(2).join(' ') || 'غير محدد' : 'غير محدد';
-        user.name = name; user.city = city; user.phone = phone; user.waitingInfo = false; saveUsers();
-        saveOrder({ name, city, phone, product: user.product, price: PRODUCTS[user.product] });
-        await reply(`واخا ${W} ❤️ الكموند ديالك هي: ${name}، ${city}، النمرة ${phone}، ${user.product} ب ${PRODUCTS[user.product]} درهم و التوصيل فابور. غادي نعيطو ليك باش نأكدوها. شكرا ليك`);
-        return;
-      } else { await reply(`واخا، صيفطي ليا سميتك و المدينة و النمرة ديالك فميساج واحد، مثال: فاطمة الزهراء، فاس بنسودة، 0775123456`); return; }
-    }
-    try{
-      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، بطريقة زوينة و قصيرة. كتبيعي: مشطة 150، بلاك مزيان 130، بلاك عادي 50، باك 30 بياسة 200، باك 15 بياسة 100، باك + بلاك 250. التوصيل فابور.` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
-      await reply(chat.choices[0].message.content);
-    } catch(e){ await reply(`سلام ${W} ❤️ مرحبا بيك، شنو بغيتي؟`); }
-  } catch(err){ console.log('خطأ:', err); }
-}
+app.listen(PORT, () => {
+    console.log(`السيرفر خدام على ${PORT}`);
+});
 
 async function startBot() {
-  console.log('--- كنبدا البوت ---');
-  try {
     const { state, saveCreds } = await useMultiFileAuthState('auth_info');
-    console.log('auth_info واجد');
-    sock = makeWASocket({ auth: state, logger: pino({ level: 'silent' }), printQRInTerminal: false, browser: ['Trumi Bot', 'Chrome', '1.0'] });
-    console.log('sock تصاوب');
+    
+    const sock = makeWASocket({
+        auth: state,
+        printQRInTerminal: false,
+    });
+
     sock.ev.on('creds.update', saveCreds);
-    sock.ev.on('connection.update', (update) => {
-      console.log('connection.update:', JSON.stringify({ connection: update.connection, hasQR: !!update.qr, lastDisconnect: update.lastDisconnect?.error?.message }));
-      const { connection, lastDisconnect, qr } = update;
-      if (qr) { lastQR = qr; console.log('✅ QR جديد تولد'); }
-      if (connection === 'close') { isReady = false; const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut; console.log('تقطع، كنعاود نربط...', shouldReconnect); if (shouldReconnect) startBot(); else { if (fs.existsSync('auth_info')) fs.rmSync('auth_info', { recursive: true, force: true }); startBot(); } }
-      if (connection === 'open') { isReady = true; lastQR = ''; console.log('الروبوت خدام دابا ✅'); }
-    });
-    sock.ev.on('messages.upsert', async ({ messages }) => {
-      for (const m of messages) {
+
+    // إلا ما كانش مربوط، طلب كود 8 الأرقام
+    if (!sock.authState.creds.registered) {
         try {
-          if (!m.message || m.key.fromMe) continue; if (m.key.remoteJid === 'status@broadcast') continue;
-          const from = m.key.remoteJid; let rawText = m.message.conversation || m.message.extendedTextMessage?.text || '';
-          if (m.message.audioMessage || m.message.pttMessage) { try { const stream = await downloadContentFromMessage(m.message.audioMessage || m.message.pttMessage, 'audio'); let chunks = []; for await (const chunk of stream) chunks.push(chunk); fs.writeFileSync('audio.ogg', Buffer.concat(chunks)); const tr = await groq.audio.transcriptions.create({ file: fs.createReadStream('audio.ogg'), model: 'whisper-large-v3', language: 'ar', response_format: 'text' }); rawText = tr; } catch(e) { await sock.sendMessage(from, { text: 'سمحي ليا، ما سمعتش مزيان، عاودي صيفطي الميساج الصوتي' }); continue; } }
-          if (!rawText) continue;
-          await handleMessage(from, rawText.trim(), async (txt) => { await sock.sendMessage(from, { text: txt }); });
-        } catch(e) { console.log('خطأ:', e); }
-      }
+            const code = await sock.requestPairingCode(phoneNumber);
+            console.log("الكود ديالك هو:", code);
+            console.log("سيري لواتساب > الاجهزة المرتبطة > ربط برقم الهاتف و دخلي هاد الكود");
+        } catch (e) {
+            console.log("خطأ في الكود:", e.message);
+        }
+    }
+
+    sock.ev.on('connection.update', (update) => {
+        const { connection, lastDisconnect } = update;
+        console.log("الحالة:", connection);
+
+        if (connection === 'close') {
+            const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+            console.log("تقطع الاتصال، غادي نعاود نحاول...");
+            if (shouldReconnect) {
+                startBot();
+            }
+        } else if (connection === 'open') {
+            console.log("الروبوت خدام دابا ✅ و تربط بنجاح");
+        }
     });
-  } catch(e) { console.log('❌ خطأ فـ startBot:', e); }
+
+    sock.ev.on('messages.upsert', async ({ messages }) => {
+        const msg = messages[0];
+        if (!msg.message || msg.key.fromMe) return;
+        const text = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
+        console.log("وصل ميساج:", text);
+
+        if (text.toLowerCase() === "سلام" || text.toLowerCase() === "salam") {
+            await sock.sendMessage(msg.key.remoteJid, { text: "وعليكم السلام، الروبوت خدام ✅" });
+        }
+    });
 }
+
 startBot();
