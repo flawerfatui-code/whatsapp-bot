@@ -11,5 +11,8 @@
     "groq-sdk": "^0.7.0",
     "pino": "^8.0.0",
     "qrcode": "^1.5.3"
+  },
+  "overrides": {
+    "libsignal": "npm:@whiskeysockets/libsignal@1.2.0"
   }
 }
