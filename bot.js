@@ -50,17 +50,14 @@ async function handleMessage(from, rawText, reply) {
     if(!users.has(from)) users.set(from,{product:null, waitingInfo:false, name:null, phone:null});
     let user = users.get(from);
     let W = lang==='fr' ? 'ma soeur' : lang==='la' ? 'zin' : 'زين';
-
     if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText.includes('hi')) { await reply(lang==='fr' ? `Bonjour ${W} ❤️ bienvenue, chnu bghiti?` : `سلام ${W} ❤️ مرحبا بيك، شنو بغيتي؟`); return; }
     if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(`مرحبا بيك فأي وقت ${W} ❤️`); return; }
     if (normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal') || normText.includes('شنو عند')) { await reply(`عندنا ${W} 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور`); return; }
-
     let f = detectProduct(normText);
     if (f === 'NEED_CHOICE') { await reply(`واخا ${W} 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟`); return; }
     if (f === 'NEED_PACK_CLARIFY') { await reply(`واخا ${W} 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟`); return; }
     if (f === 'NEED_BLACK_CHOICE') { await reply(`واخا ${W}، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟`); return; }
     if (f) { user.product = f; user.waitingInfo = true; saveUsers(); await reply(`واخا ${W} 😍 ${f} ب ${PRODUCTS[f]} درهم و التوصيل فابور. صيفطي ليا سميتك و المدينة و النمرة ديالك`); return; }
-
     if (user.waitingInfo && user.product) {
       let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
       let phone = phoneMatch ? phoneMatch[0] : null;
