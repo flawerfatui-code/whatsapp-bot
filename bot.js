@@ -36,6 +36,25 @@ async function saveToSheet(order){
   } catch(e){ console.log('خطأ فـ Sheet:', e); }
 }
 
+// كيفرق ميساج واحد فيه السمية و المدينة و النمرة
+function parseAllInOne(rawText){
+  let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
+  let phone = phoneMatch ? phoneMatch[0].replace(/[\s\-]/g,'') : null;
+  let rest = rawText;
+  if (phoneMatch) rest = rest.replace(phoneMatch[0], ' ');
+  rest = rest.replace(/نمرتي|نمرة|رقمي|رقم|هاتفي|تليفوني|تيليفوني|my number|numero/gi, ' ').replace(/\s+/g,' ').trim();
+  let cities = ['الدار البيضاء','كازا','casablanca','الرباط','rabat','فاس','fes','مراكش','marrakech','طنجة','tanger','اكادير','agadir','مكناس','meknes','وجدة','oujda','القنيطرة','kenitra','تطوان','tetouan','الجديدة','el jadida','اسفي','safi','بني ملال','الناظور','nador','سلا','sale','تمارة','temara','برشيد','سطات','settat','خريبكة','تازة','الحسيمة','العرائش','بن سليمان','بنسودة','بنسوده','سيدي قاسم','قلعة السراغنة','ورزازات','الرشيدية','كلميم','العيون','الداخلة','الصويرة','azilal','شفشاون'];
+  let city = null;
+  let lowerRest = rest.toLowerCase();
+  for (let c of cities) { if (lowerRest.includes(c.toLowerCase())) { city = c; break; } }
+  let name = rest;
+  if (city) name = name.replace(new RegExp(city, 'gi'), ' ');
+  name = name.replace(/فاس|بنسودة|سلا|كازا/gi, ' ').replace(/في|من|انا|أنا|سميتي|اسميتي|اسمي|سمية/gi, ' ').replace(/\s+/g,' ').trim();
+  // إلا بقات المدينة مع السمية، خلي السمية كاملة
+  if (!name) name = rest;
+  return { name, city: city || rest, phone };
+}
+
 async function handleMessage(from, rawText, reply) {
   try{
     if(!rawText) return; let normText = normalize(rawText);
@@ -43,40 +62,42 @@ async function handleMessage(from, rawText, reply) {
     let user = users.get(from);
     let displayName = user.name ? user.name : '';
 
-    if (user.step === 'ask_name') { user.name = rawText.trim(); user.step = 'ask_city'; saveUsers(); await reply(`مزيان ${user.name} ❤️\nمن أي مدينة نتي؟`); return; }
-    if (user.step === 'ask_city') { user.city = rawText.trim(); user.step = 'ask_phone'; saveUsers(); await reply(`واخا، ${user.city} ❤️\nشنو النمرة ديالك؟`); return; }
-    if (user.step === 'ask_phone') {
-      let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
-      if (!phoneMatch) { await reply(`عافاك صيفطي ليا النمرة ديالك بوحدها، مثال: 0775123456`); return; }
-      user.phone = phoneMatch[0]; saveUsers();
+    // 1 - إلا كان كيتسناه يصيفط كلشي فميساج واحد
+    if (user.step === 'ask_all') {
+      let parsed = parseAllInOne(rawText);
+      if (!parsed.phone) { await reply(`عافاك، ما لقيتش النمرة فالميساج ❤️\nعاودي صيفطي ليا فميساج واحد: سميتك، مدينتك، و نمرتك\nمثال: فاطمة الزهراء فاس 0770047913`); return; }
+      user.name = parsed.name; user.city = parsed.city; user.phone = parsed.phone; saveUsers();
       await saveToSheet({ name: user.name, city: user.city, phone: user.phone, product: PRODUCT, price: PRICE });
       await reply(`واخا ❤️ الكموند ديالك هي:\n\n━━━━━━━━━━━━\nالاسم: ${user.name}\nالمدينة: ${user.city}\nالنمرة: ${user.phone}\nالبرودوي: ${PRODUCT} ب ${PRICE} درهم\nالتوصيل: فابور\n━━━━━━━━━━━━\n\nغادي نعيطو ليك باش نأكدوها. شكرا ليك`);
       user.step = 'done'; saveUsers(); return;
     }
 
+    // 2 - شنو كتبيعو / شحال الثمن
     if (normText.includes('كتبيع') || normText.includes('تبيع') || normText.includes('شنو عند') || normText.includes('اش عند') || normText.includes('شنو كاين') || normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal')) {
-      await reply(`عندنا مكبر الشاشة 😍\n\nبـ 69 درهم فقط و التوصيل فابور\nكيكبر ليك الشاشة ديال التليفون، مزيان للأفلام و الفيديوات.\n\nإلا كنتي مهتم، شنو سميتك؟`);
+      await reply(`عندنا مكبر الشاشة 😍\n\nبـ 69 درهم فقط و التوصيل فابور\nكيكبر ليك الشاشة ديال التليفون، مزيان للأفلام و الفيديوات.\n\nإلا كنتي مهتم، صيفطي ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
       return;
     }
 
+    // 3 - بغيت نكموندي - كيطلب كلشي فميساج واحد
     if (normText.includes('نكموندي') || normText.includes('نكوموندي') || normText.includes('بغيت') || normText.includes('مهتم') || normText.includes('bghit') || normText.includes('commander') || normText.includes('je veux')) {
-      user.step = 'ask_name'; saveUsers();
-      await reply(`واخا 😍 ${PRODUCT} ب ${PRICE} درهم و التوصيل فابور.\nباش نأكدو الكموند، شنو سميتك؟`);
+      user.step = 'ask_all'; saveUsers();
+      await reply(`واخا 😍 ${PRODUCT} ب ${PRICE} درهم و التوصيل فابور.\nباش نأكدو الكموند، صيفطي ليا فميساج واحد: سميتك، مدينتك، و نمرتك\nمثال: فاطمة الزهراء فاس 0770047913`);
       return;
     }
 
+    // 4 - السلام - بـ "شنو حب الخاطر" ماشي "شنو بغيتي"
     if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText === 'hi') {
       user.step = 'start';
-      await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ شنو بغيتي؟`);
+      await reply(displayName ? `مرحبا ${displayName} ❤️ شنو حب الخاطر؟` : `مرحبا ❤️ شنو حب الخاطر؟`);
       return;
     }
 
     if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(displayName ? `مرحبا بيك فأي وقت ${displayName} ❤️` : `مرحبا بيك فأي وقت ❤️`); return; }
 
     try{
-      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، قصير و زوين. كتبيع غير منتج واحد: مكبر الشاشة بـ 69 درهم و التوصيل فابور. ممنوع تقول مشطة و بلاك و باك مكياج و ممنوع تقول لوجيسيال. ممنوع تعاود "مرحبا بيك" جوج مرات. إلا كان الكليان مهتم، قولي ليه "شنو سميتك؟"` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
+      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، قصير و زوين. كتبيع غير منتج واحد: مكبر الشاشة بـ 69 درهم و التوصيل فابور. ممنوع تقول مشطة و بلاك و باك مكياج و ممنوع تقول لوجيسيال. ممنوع تقول "شنو بغيتي"، قول "شنو حب الخاطر". ممنوع تقول "شنو سميتك؟" بوحدها و "من أي مدينة؟" بوحدها، ديما طلب كلشي فميساج واحد: "صيفطي ليا فميساج واحد: سميتك، مدينتك، و نمرتك". إلا كان الكليان مهتم، قولي ليه يصيفط كلشي فميساج واحد.` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
       await reply(chat.choices[0].message.content);
-    } catch(e){ await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ شنو بغيتي؟`); }
+    } catch(e){ await reply(displayName ? `مرحبا ${displayName} ❤️ شنو حب الخاطر؟` : `مرحبا ❤️ شنو حب الخاطر؟`); }
   } catch(err){ console.log('خطأ:', err); }
 }
 
