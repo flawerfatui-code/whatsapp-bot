@@ -50,27 +50,38 @@ async function handleMessage(from, rawText, reply) {
     if(!users.has(from)) users.set(from,{product:null, step:'start', name:null, city:null, phone:null});
     let user = users.get(from);
     let displayName = user.name ? user.name : '';
-    let hello = displayName ? `مرحبا ${displayName}` : `مرحبا`;
 
-    // سلام - إلا كان قديم كيقول مرحبا + سميتو
+    // 1 - السلام: مرة وحدة، بلا معاودة، و بالسمية إلا كان معروف
     if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText.includes('hi')) {
-      // إلا كان وسط الكموند، ما نعاودوش نبداو من الأول
       if (user.step !== 'start' && user.step !== 'done') {
-        // خليه يكمل فين وصل
+        // وسط الكموند، ما نعاودوش السلام
       } else {
         user.step = 'start';
-        await reply(lang==='fr' ? `Bonjour ${displayName} ❤️ bienvenue, chnu bghiti?` : `${hello} ❤️ مرحبا بيك، شنو بغيتي؟`);
+        if (lang === 'fr') {
+          await reply(displayName ? `Bonjour ${displayName} ❤️ bienvenue, chnu bghiti?` : `Bonjour ❤️ bienvenue, chnu bghiti?`);
+        } else {
+          await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ مرحبا بيك، شنو بغيتي؟`);
+        }
         return;
       }
     }
-    if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(`مرحبا بيك فأي وقت ${displayName} ❤️`); return; }
-    if (normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal') || normText.includes('شنو عند')) { await reply(`عندنا 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور`); return; }
 
-    // 1 - إلا اختار برودوي
+    if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) {
+      await reply(displayName ? `مرحبا بيك فأي وقت ${displayName} ❤️` : `مرحبا بيك فأي وقت ❤️`);
+      return;
+    }
+
+    // 2 - شنو كتبيعو / شنو عندك / شحال الثمن - كيجاوب بالمنتجات نيشان
+    if (normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal') || normText.includes('شنو عند') || normText.includes('شنو كتبيعو') || normText.includes('اش كتبيعو') || normText.includes('كتبيعو') || normText.includes('شنو كاين') || normText.includes('اش عندك')) {
+      await reply(`عندنا 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور`);
+      return;
+    }
+
     let f = detectProduct(normText);
-    if (f === 'NEED_CHOICE') { await reply(`${hello} 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟`); return; }
-    if (f === 'NEED_PACK_CLARIFY') { await reply(`${hello} 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟`); return; }
-    if (f === 'NEED_BLACK_CHOICE') { await reply(`${hello}، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟`); return; }
+    if (f === 'NEED_CHOICE') { await reply(displayName ? `مرحبا ${displayName} 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟` : `مرحبا 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟`); return; }
+    if (f === 'NEED_PACK_CLARIFY') { await reply(displayName ? `مرحبا ${displayName} 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟` : `مرحبا 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟`); return; }
+    if (f === 'NEED_BLACK_CHOICE') { await reply(displayName ? `مرحبا ${displayName}، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟` : `مرحبا، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟`); return; }
+
     if (f) {
       user.product = f;
       user.step = 'ask_name';
@@ -79,7 +90,7 @@ async function handleMessage(from, rawText, reply) {
       return;
     }
 
-    // 2 - كيسول كل حاجة بوحدها
+    // 3 - كيسول كل حاجة بوحدها، بلا عنوان
     if (user.step === 'ask_name' && user.product) {
       user.name = rawText.trim();
       user.step = 'ask_city';
@@ -105,18 +116,16 @@ async function handleMessage(from, rawText, reply) {
       user.phone = phoneMatch[0];
       saveUsers();
       saveOrder({ name: user.name, city: user.city, phone: user.phone, product: user.product, price: PRODUCTS[user.product] });
-      // كارد ديال المعلومات كاملة فدقة وحدة
       await reply(`واخا ❤️ الكموند ديالك هي:\n\n━━━━━━━━━━━━\nالاسم: ${user.name}\nالمدينة: ${user.city}\nالنمرة: ${user.phone}\nالبرودوي: ${user.product} ب ${PRODUCTS[user.product]} درهم\nالتوصيل: فابور\n━━━━━━━━━━━━\n\nغادي نعيطو ليك باش نأكدوها. شكرا ليك`);
       user.step = 'done';
       saveUsers();
       return;
     }
 
-    // إلا ما فهمش
     try{
-      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، بطريقة زوينة و قصيرة. ممنوع تقول كلمة "زين" و ممنوع تقول "رجعتي عوتاني". ممنوع تقول "واش بغيتي نكموندي كتب اه". قول "إلا كنتي مهتمة". إلا كان الكليان معروف، عيط ليه بسميتو و قولي "مرحبا". كتبيعي: مشطة 150، بلاك مزيان 130، بلاك عادي 50، باك 30 بياسة 200، باك 15 بياسة 100، باك + بلاك 250. التوصيل فابور.` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
+      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، بطريقة زوينة و قصيرة. ممنوع تقول كلمة "زين" و ممنوع تقول "رجعتي عوتاني" و ممنوع تقول "مرحبا بيك" جوج مرات. ممنوع تقول "واش بغيتي نكموندي كتب اه". قول "إلا كنتي مهتمة". إلا كان الكليان معروف، عيط ليه بسميتو مرة وحدة و قولي "مرحبا". إلا سولك "شنو كتبيعو" جاوبو بقائمة المنتجات. كتبيعي: مشطة 150، بلاك مزيان 130، بلاك عادي 50، باك 30 بياسة 200، باك 15 بياسة 100، باك + بلاك 250. التوصيل فابور.` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
       await reply(chat.choices[0].message.content);
-    } catch(e){ await reply(`${hello} ❤️ مرحبا بيك، شنو بغيتي؟`); }
+    } catch(e){ await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ مرحبا بيك، شنو بغيتي؟`); }
   } catch(err){ console.log('خطأ:', err); }
 }
 
