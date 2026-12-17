@@ -6,13 +6,10 @@
     "start": "node bot.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.5.0",
+    "@whiskeysockets/baileys": "5.0.0",
     "express": "^4.18.2",
     "groq-sdk": "^0.7.0",
     "pino": "^8.0.0",
     "qrcode": "^1.5.3"
-  },
-  "overrides": {
-    "libsignal": "npm:@whiskeysockets/libsignal@1.2.0"
   }
 }
