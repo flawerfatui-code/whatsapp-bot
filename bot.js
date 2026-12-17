@@ -10,7 +10,6 @@ let lastQR = '';
 let isReady = false;
 let sock = null;
 
-// --- صفحة QR خفيفة ---
 app.get('/', (req, res) => {
   if (isReady) return res.send('<h1 style="text-align:center">✅ البوت مربوط و خدام!</h1>');
   res.send(`
@@ -43,10 +42,9 @@ app.get('/qr.json', async (req, res) => {
 
 app.listen(PORT, '0.0.0.0', () => console.log(`QR خدامة على ${PORT}`));
 
-const SHEET_WEBHOOK_URL = 'حطي هنا الليان ديال Sheets';
+const SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbx76TLC9x8s0d8i9x4p7Pohq7Zx9AxvbHuxTMrHy13YwQedptrn_HmC4HeC5iRdiEuAgw/exec';
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
 
-const PRODUCTS = { 'مكبر الشاشة': 69 };
 const SHOP = 'Brund Shop';
 
 let users = new Map();
@@ -63,13 +61,14 @@ function isArabic(t){ return /[\u0600-\u06FF]/.test(t); }
 function detectLang(raw, norm){ const fr = ['bonjour','salut','je veux','commander','prix','livraison','produit','merci','combien','disponible']; if (fr.some(w=>norm.includes(w))) return 'fr'; if (isArabic(raw)) return 'ar'; return 'la'; }
 
 async function saveToSheet(order, status = 'جديدة'){
-  const data = { 'السمية': order.name, 'المدينة + العنوان': order.city, 'النمرة': order.phone, 'البرودوي': order.product, 'الثمن': order.price + ' درهم', 'التاريخ': new Date().toLocaleDateString('en-GB'), 'الحالة': status };
-  try { let all = []; if (fs.existsSync('orders.json')) all = JSON.parse(fs.readFileSync('orders.json','utf8')); all.push({...data, time: new Date().toISOString()}); fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } catch(e){}
-  try { if (!SHEET_WEBHOOK_URL || SHEET_WEBHOOK_URL.includes('حطي هنا')) return; await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(data) }); } catch(e){}
+  try {
+    if (!SHEET_WEBHOOK_URL) return;
+    await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ name: order.name, city: order.city, phone: order.phone, product: order.product, price: order.price }) });
+    console.log('تسجلات فـ Sheet ✅', order.name);
+  } catch(e){ console.log('خطأ Sheet:', e); }
 }
 async function updateSheetStatus(phone, name, newStatus){
   try { if (fs.existsSync('orders.json')) { let all = JSON.parse(fs.readFileSync('orders.json','utf8')); for (let o of all) { if (o['النمرة'] === phone) o['الحالة'] = newStatus; } fs.writeFileSync('orders.json', JSON.stringify(all,null,2)); } } catch(e){}
-  try { if (!SHEET_WEBHOOK_URL || SHEET_WEBHOOK_URL.includes('حطي هنا')) return; await fetch(SHEET_WEBHOOK_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action: 'update', 'النمرة': phone, 'السمية': name, 'الحالة': newStatus }) }); } catch(e){}
 }
 
 async function askAI(userText, lang, gender){
