@@ -51,81 +51,56 @@ async function handleMessage(from, rawText, reply) {
     let user = users.get(from);
     let displayName = user.name ? user.name : '';
 
-    // 1 - السلام: مرة وحدة، بلا معاودة، و بالسمية إلا كان معروف
-    if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText.includes('hi')) {
-      if (user.step !== 'start' && user.step !== 'done') {
-        // وسط الكموند، ما نعاودوش السلام
-      } else {
-        user.step = 'start';
-        if (lang === 'fr') {
-          await reply(displayName ? `Bonjour ${displayName} ❤️ bienvenue, chnu bghiti?` : `Bonjour ❤️ bienvenue, chnu bghiti?`);
-        } else {
-          await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ مرحبا بيك، شنو بغيتي؟`);
-        }
-        return;
-      }
-    }
-
-    if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) {
-      await reply(displayName ? `مرحبا بيك فأي وقت ${displayName} ❤️` : `مرحبا بيك فأي وقت ❤️`);
-      return;
-    }
-
-    // 2 - شنو كتبيعو / شنو عندك / شحال الثمن - كيجاوب بالمنتجات نيشان
-    if (normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal') || normText.includes('شنو عند') || normText.includes('شنو كتبيعو') || normText.includes('اش كتبيعو') || normText.includes('كتبيعو') || normText.includes('شنو كاين') || normText.includes('اش عندك')) {
-      await reply(`عندنا 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور`);
-      return;
-    }
-
-    let f = detectProduct(normText);
-    if (f === 'NEED_CHOICE') { await reply(displayName ? `مرحبا ${displayName} 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟` : `مرحبا 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟`); return; }
-    if (f === 'NEED_PACK_CLARIFY') { await reply(displayName ? `مرحبا ${displayName} 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟` : `مرحبا 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟`); return; }
-    if (f === 'NEED_BLACK_CHOICE') { await reply(displayName ? `مرحبا ${displayName}، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟` : `مرحبا، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟`); return; }
-
-    if (f) {
-      user.product = f;
-      user.step = 'ask_name';
-      saveUsers();
-      await reply(`واخا 😍 ${f} ب ${PRODUCTS[f]} درهم و التوصيل فابور.\nإلا كنتي مهتمة، صيفطي ليا معلوماتك باش نأكدو الكموند.\n\nشنو سميتك؟`);
-      return;
-    }
-
-    // 3 - كيسول كل حاجة بوحدها، بلا عنوان
-    if (user.step === 'ask_name' && user.product) {
-      user.name = rawText.trim();
-      user.step = 'ask_city';
-      saveUsers();
-      await reply(`مزيان ${user.name} ❤️\nمن أي مدينة نتي؟`);
-      return;
-    }
-
-    if (user.step === 'ask_city' && user.product) {
-      user.city = rawText.trim();
-      user.step = 'ask_phone';
-      saveUsers();
-      await reply(`واخا، ${user.city} ❤️\nشنو النمرة ديالك؟`);
-      return;
-    }
-
+    // 0 - إلا كان وسط الكموند، كمل الكموند و ما تقطعوش بالسلام
+    if (user.step === 'ask_name' && user.product) { user.name = rawText.trim(); user.step = 'ask_city'; saveUsers(); await reply(`مزيان ${user.name} ❤️\nمن أي مدينة نتي؟`); return; }
+    if (user.step === 'ask_city' && user.product) { user.city = rawText.trim(); user.step = 'ask_phone'; saveUsers(); await reply(`واخا، ${user.city} ❤️\nشنو النمرة ديالك؟`); return; }
     if (user.step === 'ask_phone' && user.product) {
       let phoneMatch = rawText.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
-      if (!phoneMatch) {
-        await reply(`عافاك صيفطي ليا النمرة ديالك بوحدها، مثال: 0775123456`);
-        return;
-      }
-      user.phone = phoneMatch[0];
-      saveUsers();
+      if (!phoneMatch) { await reply(`عافاك صيفطي ليا النمرة ديالك بوحدها، مثال: 0775123456`); return; }
+      user.phone = phoneMatch[0]; saveUsers();
       saveOrder({ name: user.name, city: user.city, phone: user.phone, product: user.product, price: PRODUCTS[user.product] });
       await reply(`واخا ❤️ الكموند ديالك هي:\n\n━━━━━━━━━━━━\nالاسم: ${user.name}\nالمدينة: ${user.city}\nالنمرة: ${user.phone}\nالبرودوي: ${user.product} ب ${PRODUCTS[user.product]} درهم\nالتوصيل: فابور\n━━━━━━━━━━━━\n\nغادي نعيطو ليك باش نأكدوها. شكرا ليك`);
-      user.step = 'done';
-      saveUsers();
+      user.step = 'done'; saveUsers(); return;
+    }
+
+    // 1 - شنو كتبيعو / شنو عندك - هادي هي الأولى، قبل السلام
+    if (normText.includes('كتبيع') || normText.includes('تبيع') || normText.includes('شنو عند') || normText.includes('اش عند') || normText.includes('شنو كاين') || normText.includes('ثمن') || normText.includes('شحال') || normText.includes('prix') || normText.includes('chhal') || normText.includes('produit') || normText.includes('catalogue')) {
+      await reply(`عندنا 😍:\nمشطة حرارية 150 درهم\nبلاك مزيان 130 درهم\nبلاك عادي 50 درهم\nباك مكياج 30 بياسة 200 درهم\nباك مكياج 15 بياسة 100 درهم\nباك مكياج + بلاك 250 درهم\nو التوصيل فابور\n\nشنو عجبك؟`);
       return;
     }
 
+    // 2 - بغيت نكموندي
+    if (normText.includes('نكموندي') || normText.includes('نكوموندي') || normText.includes('بغيت') || normText.includes('commander') || normText.includes('je veux')) {
+      let f2 = detectProduct(normText);
+      if (f2 && !f2.startsWith('NEED')) {
+        user.product = f2; user.step = 'ask_name'; saveUsers();
+        await reply(`واخا 😍 ${f2} ب ${PRODUCTS[f2]} درهم و التوصيل فابور.\nإلا كنتي مهتمة، صيفطي ليا معلوماتك باش نأكدو الكموند.\n\nشنو سميتك؟`);
+        return;
+      }
+      await reply(`واخا 😍 شنو بغيتي تكموندي؟\nعندنا: مشطة 150، بلاك مزيان 130، بلاك عادي 50، باك 30 بياسة 200، باك 15 بياسة 100، باك + بلاك 250`);
+      return;
+    }
+
+    // 3 - السلام - غير مرة وحدة، و بلا معاودة
+    if (normText.includes('سلام') || normText.includes('slm') || normText.includes('salam') || normText.includes('bonjour') || normText.includes('salut') || normText === 'hi') {
+      user.step = 'start';
+      if (lang === 'fr') { await reply(displayName ? `Bonjour ${displayName} ❤️ bienvenue, chnu bghiti?` : `Bonjour ❤️ bienvenue, chnu bghiti?`); }
+      else { await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ شنو بغيتي؟`); }
+      return;
+    }
+
+    if (normText.includes('شكرا') || normText.includes('chokran') || normText.includes('merci')) { await reply(displayName ? `مرحبا بيك فأي وقت ${displayName} ❤️` : `مرحبا بيك فأي وقت ❤️`); return; }
+
+    let f = detectProduct(normText);
+    if (f === 'NEED_CHOICE') { await reply(`مرحبا 💕 واش بغيتي باك 200 درهم (30 بياسة) ولا باك 100 درهم (15 بياسة)؟`); return; }
+    if (f === 'NEED_PACK_CLARIFY') { await reply(`مرحبا 💕 الباك كاين غير 200 و 100 و 250، و 150 راه ديال المشطة. شنو بغيتي؟`); return; }
+    if (f === 'NEED_BLACK_CHOICE') { await reply(`مرحبا، واش بغيتي بلاك مزيان 130 ولا بلاك عادي 50؟`); return; }
+    if (f) { user.product = f; user.step = 'ask_name'; saveUsers(); await reply(`واخا 😍 ${f} ب ${PRODUCTS[f]} درهم و التوصيل فابور.\nإلا كنتي مهتمة، صيفطي ليا معلوماتك باش نأكدو الكموند.\n\nشنو سميتك؟`); return; }
+
     try{
-      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، بطريقة زوينة و قصيرة. ممنوع تقول كلمة "زين" و ممنوع تقول "رجعتي عوتاني" و ممنوع تقول "مرحبا بيك" جوج مرات. ممنوع تقول "واش بغيتي نكموندي كتب اه". قول "إلا كنتي مهتمة". إلا كان الكليان معروف، عيط ليه بسميتو مرة وحدة و قولي "مرحبا". إلا سولك "شنو كتبيعو" جاوبو بقائمة المنتجات. كتبيعي: مشطة 150، بلاك مزيان 130، بلاك عادي 50، باك 30 بياسة 200، باك 15 بياسة 100، باك + بلاك 250. التوصيل فابور.` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
+      const chat = await groq.chat.completions.create({ model: 'llama-3.3-70b-versatile', messages: [{ role:'system', content: `جاوب غير بالدارجة المغربية، بطريقة زوينة و قصيرة. ممنوع تقول "مرحبا بيك" جوج مرات. ممنوع تقول "واش بغيتي نكموندي كتب اه". قول "إلا كنتي مهتمة". ممنوع تعاود السلام إلا كان الكليان سول على المنتجات. إلا سولك "شنو كتبيعو" جاوبو بقائمة المنتجات. كتبيعي: مشطة 150، بلاك مزيان 130، بلاك عادي 50، باك 30 بياسة 200، باك 15 بياسة 100، باك + بلاك 250. التوصيل فابور.` }, { role:'user', content: rawText }], temperature: 0.7, max_tokens: 200 });
       await reply(chat.choices[0].message.content);
-    } catch(e){ await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ مرحبا بيك، شنو بغيتي؟`); }
+    } catch(e){ await reply(displayName ? `مرحبا ${displayName} ❤️ شنو بغيتي؟` : `مرحبا ❤️ شنو بغيتي؟`); }
   } catch(err){ console.log('خطأ:', err); }
 }
 
