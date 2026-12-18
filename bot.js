@@ -20,21 +20,18 @@ app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
 const SHEET = 'https://script.google.com/macros/s/AKfycby3UxMIfAu6GN3L8P676s6m1I--Kpv7gLR6QWFE1diPnJAZCZdwq4xavia1kI1YAvLFZQ/exec';
 
-const PRODUCTS = {
-  'مكبر الشاشة': { price: 69, offer: true },
-  'respiratio': { price: 69, offer: false, display: 'RESPIRATIO' },
-  'support': { price: 69, offer: false, display: 'SUPPORT K007' },
-  'k007': { price: 69, offer: false, display: 'SUPPORT K007' },
-  'cable': { price: 69, offer: false, display: 'SET CABLE' },
-  'set cable': { price: 69, offer: false, display: 'SET CABLE' },
-  'presse': { price: 149, offer: false, display: 'PRESSE ARGAUME' },
-  'argaume': { price: 149, offer: false, display: 'PRESSE ARGAUME' },
-  'cam': { price: 129, offer: false, display: 'CAM 360' },
-  '360': { price: 129, offer: false, display: 'CAM 360' },
+// === البرودويات بالرقم ===
+const PRODUCTS_BY_NUM = {
+  '1': { name: 'مكبر الشاشة', price: 69, offer: true },
+  '2': { name: 'RESPIRATIO', price: 69, offer: false },
+  '3': { name: 'SUPPORT K007', price: 69, offer: false },
+  '4': { name: 'SET CABLE', price: 69, offer: false },
+  '5': { name: 'PRESSE ARGAUME', price: 149, offer: false },
+  '6': { name: 'CAM 360', price: 129, offer: false },
 };
 
 function getProductsListText(){
-  return `عندنا هاد البرودويات 😍:\n\n1. مكبر الشاشة - 69 درهم\n   🔥 عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n2. RESPIRATIO - 69 درهم\n3. SUPPORT K007 - 69 درهم\n4. SET CABLE - 69 درهم\n5. PRESSE ARGAUME - 149 درهم\n6. CAM 360 - 129 درهم\n\nالتوصيل فابور كاملين\n\nشنو بغيتي؟ قولي ليا سميت البرودوي`;
+  return `عندنا هاد البرودويات 😍:\n\n1. مكبر الشاشة - 69 درهم\n   🔥 عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n2. RESPIRATIO - 69 درهم\n3. SUPPORT K007 - 69 درهم\n4. SET CABLE - 69 درهم\n5. PRESSE ARGAUME - 149 درهم\n6. CAM 360 - 129 درهم\n\nالتوصيل فابور كاملين\n\nشنو بغيتي؟ صيفط ليا الرقم ولا سميت البرودوي، مثلا: 1 ولا مكبر الشاشة`;
 }
 
 function findProduct(txt){
@@ -118,7 +115,6 @@ async function startBot(){
       const send=async(t)=>await sock.sendMessage(from,{text:t});
       let low=txt.toLowerCase();
 
-      // === جواب التأكيد ===
       if(u.step==='wait_confirm'){
         if(low.includes('آه') || low.includes('اه') || low.includes('oui') || low.includes('واخا') || low.includes('أكد') || low.includes('اكد') || low.includes('yes') || low === 'ok'){
           await updateSheetStatus(u.row, 'مؤكدة ✅');
@@ -136,16 +132,13 @@ async function startBot(){
         continue;
       }
 
-      // === 1. إلا قال غير سلام، جاوبو غير بالسلام و سكت ===
-      // هادي هي الجديدة
+      // === إلا قال غير سلام ===
       if(low === 'سلام' || low === 'salam' || low === 'slm' || low === 'سلام عليكم' || low === 'salam alaykom' || low === 'hi' || low === 'bonjour' || low === 'hello' || low === 'cc' || low === 'مرحبا' || low === 'marhba'){
-        // إلا كان أول مرة ولا كان باقي ف البداية، غير رد السلام
         if(u.step === 'start'){
           u.step = 'greeted'; saveUsers();
           await send(`وعليكم السلام ❤️ مرحبا بيك`);
           continue;
         }
-        // إلا كان سلم من بعد، حتى هو غير رد السلام
         await send(`وعليكم السلام ❤️`);
         continue;
       }
@@ -155,14 +148,27 @@ async function startBot(){
         continue;
       }
 
-      // === 2. إلا قال بغيت نكوموندي ولا شنو كتبيعو، عاد صيفط ليه الليستة ===
       if(low.includes('بغيت نكوموندي') || low.includes('بغيت نكموندي') || low.includes('bghit ncommander') || low.includes('bghit nkomondi') || low.includes('شنو كتبيع') || low.includes('شنو كتبيعو') || low.includes('شنو عندكم') || low.includes('chno katbi3') || low.includes('chno 3endkom') || low.includes('شنو كاين') || low.includes('بغيت نشري') || low.includes('بغيت نطلب')){
-        u.step='start'; saveUsers();
+        u.step='choose_product'; saveUsers();
         await send(getProductsListText());
         continue;
       }
 
-      // === 3. إلا سول على برودوي معين، جاوبو غير على داك البرودوي ===
+      // === الجديدة: إلا صيفط غير رقم 1 حتى 6 ===
+      // هادي قبل ديال العدد، باش ما يتخلطش مع العدد ديال الكمية
+      if((u.step === 'choose_product' || u.step === 'start' || u.step === 'greeted') && ['1','2','3','4','5','6'].includes(txt.trim())){
+        let chosen = PRODUCTS_BY_NUM[txt.trim()];
+        u.product = chosen;
+        u.step = 'ask_qty'; saveUsers();
+        if(chosen.offer){
+          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم\n\n🔥 و عندنا عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2 ولا 3`);
+        } else {
+          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم و التوصيل فابور\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2`);
+        }
+        continue;
+      }
+
+      // === إلا سول على برودوي بسميتو ===
       let chosen = findProduct(txt);
       if(chosen && u.step !== 'ask_all' && u.step !== 'ask_qty'){
         u.product = chosen;
@@ -200,18 +206,17 @@ async function startBot(){
         let name=rest.replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
         u.name=name; u.city=city; u.phone=phone; u.step='done'; saveUsers();
         saveToSheet({name, city, phone, product:u.product.name, qty:u.qty||1, price:u.totalPrice || u.product.price});
-        // === حيدنا "غادي نعيطو ليك" من هنا ===
         await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${u.product.name} x ${u.qty||1} = ${u.totalPrice || u.product.price} درهم\nالتوصيل: فابور\n\nشكرا ليك ❤️`);
         continue;
       }
 
       if(low.includes('ثمن')||low.includes('شحال')||low.includes('prix')||low.includes('chhal')||low.includes('بغيت')||low.includes('bghit')||low.includes('مهتم')||low.includes('commander')){
-        u.step='start'; saveUsers();
+        u.step='choose_product'; saveUsers();
         await send(getProductsListText());
         continue;
       }
       try{
-        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. البرودويات: مكبر الشاشة 69 درهم و عندو عرض خديتي جوج التالت فابور كتخلص غير 130 درهم، RESPIRATIO 69، SUPPORT K007 69، SET CABLE 69، PRESSE ARGAUME 149، CAM 360 129. التوصيل فابور. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
+        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. البرودويات: 1 مكبر الشاشة 69 درهم و عندو عرض خديتي جوج التالت فابور كتخلص غير 130 درهم، 2 RESPIRATIO 69، 3 SUPPORT K007 69، 4 SET CABLE 69، 5 PRESSE ARGAUME 149، 6 CAM 360 129. التوصيل فابور. إلا صيفط رقم 1 حتى 6، راه كيعني البرودوي ديال داك الرقم. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
         await send(chat.choices[0].message.content);
       }catch(e){ await send('وعليكم السلام ❤️'); }
     }
