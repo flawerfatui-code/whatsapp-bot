@@ -250,9 +250,26 @@ async function startBot(){
         if(!phoneMatch){ await send('عافاك، ما لقيتش النمرة ❤️\nعاود صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك'); continue; }
         let phone=phoneMatch[0].replace(/[\s\-]/g,'');
         let rest=txt.replace(phoneMatch[0],' ').replace(/سميتي|اسمي|انا|في|من|نمرتي|رقمي|هاتفي/gi,' ').trim();
-        let cities=['كازا','الدار البيضاء','الرباط','فاس','مراكش','طنجة','اكادير','مكناس','وجدة','القنيطرة','تطوان','الجديدة','اسفي','سلا','تمارة','بني ملال','الناظور'];
-        let city=''; for(let c of cities){ if(rest.toLowerCase().includes(c.toLowerCase())){ city=c; rest=rest.replace(new RegExp(c,'gi'),' '); break; } }
-        let name=rest.replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
+        // === الإصلاح الجديد: فرق السمية و المدينة ===
+        let cityMap = {
+          'ربط':'الرباط', 'رباط':'الرباط', 'الرباط':'الرباط',
+          'كازا':'الدار البيضاء', 'دار البيضاء':'الدار البيضاء', 'الدار البيضاء':'الدار البيضاء',
+          'فاس':'فاس', 'مراكش':'مراكش', 'طنجة':'طنجة', 'اكادير':'اكادير', 'أكادير':'اكادير',
+          'مكناس':'مكناس', 'وجدة':'وجدة', 'القنيطرة':'القنيطرة', 'قنيطرة':'القنيطرة',
+          'تطوان':'تطوان', 'الجديدة':'الجديدة', 'جديدة':'الجديدة',
+          'اسفي':'اسفي', 'آسفي':'اسفي', 'سلا':'سلا', 'تمارة':'تمارة',
+          'بني ملال':'بني ملال', 'الناظور':'الناظور', 'ناظور':'الناظور',
+          'سطات':'سطات', 'برشيد':'برشيد', 'محمدية':'المحمدية', 'العيون':'العيون', 'خريبكة':'خريبكة'
+        };
+        let city=''; let namePart = rest;
+        for(let c in cityMap){
+          if(rest.toLowerCase().includes(c.toLowerCase())){
+            city = cityMap[c];
+            namePart = rest.replace(new RegExp(c,'gi'),' ');
+            break;
+          }
+        }
+        let name = namePart.replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
         u.name=name; u.city=city; u.phone=phone; u.step='done'; saveUsers();
         saveToSheet({name, city, phone, product:u.product.name, qty:u.qty||1, price:u.totalPrice || u.product.price}, u);
         await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${u.product.name} x ${u.qty||1} = ${u.totalPrice || u.product.price} درهم\nالتوصيل: فابور و غادي توصلك ف 24 ساعة 🚚\n\nشكرا ليك ❤️`);
