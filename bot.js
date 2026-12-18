@@ -20,7 +20,6 @@ app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
 const SHEET = 'https://script.google.com/macros/s/AKfycby3UxMIfAu6GN3L8P676s6m1I--Kpv7gLR6QWFE1diPnJAZCZdwq4xavia1kI1YAvLFZQ/exec';
 
-// === البرودويات كاملين ===
 const PRODUCTS = {
   'مكبر الشاشة': { price: 69, offer: true },
   'respiratio': { price: 69, offer: false, display: 'RESPIRATIO' },
@@ -117,9 +116,10 @@ async function startBot(){
       if(!users.has(from)) users.set(from,{step:'start',name:'',city:'',phone:'', product:null, qty:1});
       let u=users.get(from);
       const send=async(t)=>await sock.sendMessage(from,{text:t});
+      let low=txt.toLowerCase();
 
+      // === جواب التأكيد ===
       if(u.step==='wait_confirm'){
-        let low = txt.toLowerCase();
         if(low.includes('آه') || low.includes('اه') || low.includes('oui') || low.includes('واخا') || low.includes('أكد') || low.includes('اكد') || low.includes('yes') || low === 'ok'){
           await updateSheetStatus(u.row, 'مؤكدة ✅');
           u.step='done'; u.confirmSent=true; saveUsers();
@@ -136,12 +136,33 @@ async function startBot(){
         continue;
       }
 
-      let low=txt.toLowerCase();
+      // === 1. إلا قال غير سلام، جاوبو غير بالسلام و سكت ===
+      // هادي هي الجديدة
+      if(low === 'سلام' || low === 'salam' || low === 'slm' || low === 'سلام عليكم' || low === 'salam alaykom' || low === 'hi' || low === 'bonjour' || low === 'hello' || low === 'cc' || low === 'مرحبا' || low === 'marhba'){
+        // إلا كان أول مرة ولا كان باقي ف البداية، غير رد السلام
+        if(u.step === 'start'){
+          u.step = 'greeted'; saveUsers();
+          await send(`وعليكم السلام ❤️ مرحبا بيك`);
+          continue;
+        }
+        // إلا كان سلم من بعد، حتى هو غير رد السلام
+        await send(`وعليكم السلام ❤️`);
+        continue;
+      }
+
       if(low.includes('عرض') || low.includes('offre') || low.includes('promo')){
         await send(`آه، عندنا عرض غير على مكبر الشاشة 🔥\n\nخديتي جوج، التالت فابور، كتخلص غير 130 درهم بدل 207 درهم\n\nالبرودويات الآخرين ما فيهمش عرض، الثمن ديالهم هو هو.\n\nواش بغيتي مكبر الشاشة بالعرض؟`);
         continue;
       }
 
+      // === 2. إلا قال بغيت نكوموندي ولا شنو كتبيعو، عاد صيفط ليه الليستة ===
+      if(low.includes('بغيت نكوموندي') || low.includes('بغيت نكموندي') || low.includes('bghit ncommander') || low.includes('bghit nkomondi') || low.includes('شنو كتبيع') || low.includes('شنو كتبيعو') || low.includes('شنو عندكم') || low.includes('chno katbi3') || low.includes('chno 3endkom') || low.includes('شنو كاين') || low.includes('بغيت نشري') || low.includes('بغيت نطلب')){
+        u.step='start'; saveUsers();
+        await send(getProductsListText());
+        continue;
+      }
+
+      // === 3. إلا سول على برودوي معين، جاوبو غير على داك البرودوي ===
       let chosen = findProduct(txt);
       if(chosen && u.step !== 'ask_all' && u.step !== 'ask_qty'){
         u.product = chosen;
@@ -179,19 +200,20 @@ async function startBot(){
         let name=rest.replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
         u.name=name; u.city=city; u.phone=phone; u.step='done'; saveUsers();
         saveToSheet({name, city, phone, product:u.product.name, qty:u.qty||1, price:u.totalPrice || u.product.price});
-        await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${u.product.name} x ${u.qty||1} = ${u.totalPrice || u.product.price} درهم\nالتوصيل: فابور\n\nغادي نعيطو ليك نأكدوها. شكرا ليك`);
+        // === حيدنا "غادي نعيطو ليك" من هنا ===
+        await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${u.product.name} x ${u.qty||1} = ${u.totalPrice || u.product.price} درهم\nالتوصيل: فابور\n\nشكرا ليك ❤️`);
         continue;
       }
 
-      if(low.includes('ثمن')||low.includes('شحال')||low.includes('prix')||low.includes('chhal')||low.includes('بغيت')||low.includes('bghit')||low.includes('مهتم')||low.includes('commander')||low.includes('سلام')||low.includes('salam')||low.includes('marhba')||low.includes('مرحبا')){
+      if(low.includes('ثمن')||low.includes('شحال')||low.includes('prix')||low.includes('chhal')||low.includes('بغيت')||low.includes('bghit')||low.includes('مهتم')||low.includes('commander')){
         u.step='start'; saveUsers();
         await send(getProductsListText());
         continue;
       }
       try{
-        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. البرودويات: مكبر الشاشة 69 درهم و عندو عرض خديتي جوج التالت فابور كتخلص غير 130 درهم، RESPIRATIO 69، SUPPORT K007 69، SET CABLE 69، PRESSE ARGAUME 149، CAM 360 129. التوصيل فابور. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
+        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. البرودويات: مكبر الشاشة 69 درهم و عندو عرض خديتي جوج التالت فابور كتخلص غير 130 درهم، RESPIRATIO 69، SUPPORT K007 69، SET CABLE 69، PRESSE ARGAUME 149، CAM 360 129. التوصيل فابور. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
         await send(chat.choices[0].message.content);
-      }catch(e){ await send('مرحبا ❤️ شنو حب الخاطر؟'); }
+      }catch(e){ await send('وعليكم السلام ❤️'); }
     }
   });
 }
