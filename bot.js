@@ -18,7 +18,7 @@ app.get('/', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const SHEET = 'https://script.google.com/macros/s/AKfycbzB7UjHRSn33ag7w7nELF32rp5vl-ASpyM2ZimkgCgHA-c1WsCZjzlrwIppyKQd2bXemQ/exec';
+const SHEET = 'https://script.google.com/macros/s/AKfycbyL_Chsz7Z5ucK3Lb-dBmN-FV7eTkgexVxzXABKQ5Ol5H-WsmN-bA1Bvw8BwFNRHwT2xA/exec';
 
 // === البرودويات بالرقم ===
 const PRODUCTS_BY_NUM = {
@@ -45,7 +45,6 @@ function findProduct(txt){
   return null;
 }
 
-// === حساب الثمن مع العروض الجداد ===
 function calcPrice(product, qty){
   if(product.name === 'مكبر الشاشة'){
     let packs = Math.floor(qty / 3);
