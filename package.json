@@ -1,12 +1,12 @@
 {
-  "name": "screen-bot",
-  "version": "1.0.0",
+  "name": "bot-mehdi",
   "main": "bot.js",
+  "scripts": { "start": "node bot.js" },
   "dependencies": {
     "@whiskeysockets/baileys": "latest",
     "express": "latest",
     "groq-sdk": "latest",
-    "pino": "latest",
-    "qrcode": "latest"
+    "qrcode": "latest",
+    "pino": "latest"
   }
 }
