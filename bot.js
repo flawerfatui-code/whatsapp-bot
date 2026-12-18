@@ -18,16 +18,63 @@ app.get('/', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const SHEET = 'https://script.google.com/macros/s/AKfycbwOmIYYXegA0gzEdbAWeaPItxEmU53qLteBLjw2hPFkbQFG0T2EmepDPNVyxrPfyS1V6w/exec';
-const PRODUCT = 'مكبر الشاشة';
-const PRICE = 69;
+const SHEET = 'https://script.google.com/macros/s/AKfycby3UxMIfAu6GN3L8P676s6m1I--Kpv7gLR6QWFE1diPnJAZCZdwq4xavia1kI1YAvLFZQ/exec';
+
+// === البرودويات كاملين ===
+const PRODUCTS = {
+  'مكبر الشاشة': { price: 69, offer: true },
+  'respiratio': { price: 69, offer: false, display: 'RESPIRATIO' },
+  'support': { price: 69, offer: false, display: 'SUPPORT K007' },
+  'k007': { price: 69, offer: false, display: 'SUPPORT K007' },
+  'cable': { price: 69, offer: false, display: 'SET CABLE' },
+  'set cable': { price: 69, offer: false, display: 'SET CABLE' },
+  'presse': { price: 149, offer: false, display: 'PRESSE ARGAUME' },
+  'argaume': { price: 149, offer: false, display: 'PRESSE ARGAUME' },
+  'cam': { price: 129, offer: false, display: 'CAM 360' },
+  '360': { price: 129, offer: false, display: 'CAM 360' },
+};
+
+function getProductsListText(){
+  return `عندنا هاد البرودويات 😍:\n\n1. مكبر الشاشة - 69 درهم\n   🔥 عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n2. RESPIRATIO - 69 درهم\n3. SUPPORT K007 - 69 درهم\n4. SET CABLE - 69 درهم\n5. PRESSE ARGAUME - 149 درهم\n6. CAM 360 - 129 درهم\n\nالتوصيل فابور كاملين\n\nشنو بغيتي؟ قولي ليا سميت البرودوي`;
+}
+
+function findProduct(txt){
+  let low = txt.toLowerCase();
+  if(low.includes('مكبر') || low.includes('شاشة')) return { name: 'مكبر الشاشة', price: 69, offer: true };
+  if(low.includes('respir')) return { name: 'RESPIRATIO', price: 69, offer: false };
+  if(low.includes('support') || low.includes('k007')) return { name: 'SUPPORT K007', price: 69, offer: false };
+  if(low.includes('cable') || low.includes('كابل')) return { name: 'SET CABLE', price: 69, offer: false };
+  if(low.includes('presse') || low.includes('argaume') || low.includes('عصارة') || low.includes('ليمون')) return { name: 'PRESSE ARGAUME', price: 149, offer: false };
+  if(low.includes('cam') || low.includes('360') || low.includes('كاميرا')) return { name: 'CAM 360', price: 129, offer: false };
+  return null;
+}
+
+function calcPrice(product, qty){
+  if(product.offer){
+    let packs = Math.floor(qty / 3);
+    let rest = qty % 3;
+    return packs * 130 + rest * 69;
+  }
+  return product.price * qty;
+}
 
 let users = new Map();
 function saveUsers(){ try{ fs.writeFileSync('users.json', JSON.stringify(Object.fromEntries(users))); }catch(e){} }
 try{ if(fs.existsSync('users.json')) users = new Map(Object.entries(JSON.parse(fs.readFileSync('users.json','utf8')))); }catch(e){}
 
+let processedIds = new Set();
+
 async function saveToSheet(o){
-  try{ await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ date: new Date().toLocaleString('en-GB'), name:o.name, city:o.city, phone:o.phone, product:o.product, price:o.price+' درهم', status:'جديدة' }) }); }catch(e){ console.log(e); }
+  try{ await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ date: new Date().toLocaleString('en-GB'), name:o.name, city:o.city, phone:o.phone, product:o.product + (o.qty>1 ? ` (x${o.qty})` : ''), price:o.price+' درهم', status:'بانتظار التأكيد' }) }); }catch(e){ console.log(e); }
+}
+async function updateSheetStatus(row, status){
+  try{ await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'updateStatus', row, status }) }); }catch(e){}
+}
+function phoneToJid(phone){
+  let p = phone.replace(/[\s\-]/g,'');
+  if(p.startsWith('0')) p = '212' + p.slice(1);
+  if(p.startsWith('+')) p = p.slice(1);
+  return p + '@s.whatsapp.net';
 }
 
 async function startBot(){
@@ -39,16 +86,88 @@ async function startBot(){
     if(u.connection==='open'){ isReady=true; lastQR=''; console.log('✅ البوت خدام'); }
     if(u.connection==='close'){ isReady=false; const re = u.lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut; if(re) startBot(); else { if(fs.existsSync('auth_info')) fs.rmSync('auth_info',{recursive:true,force:true}); startBot(); } }
   });
+
+  setInterval(async ()=>{
+    if(!isReady) return;
+    try{
+      const res = await fetch(SHEET);
+      const orders = await res.json();
+      for(let o of orders){
+        const jid = phoneToJid(o.phone);
+        if(users.has(jid) && users.get(jid).confirmSent) continue;
+        await sock.sendMessage(jid, { text: `سلام ${o.name} ❤️\n\nنتا كومونديتي: ${o.product} ب ${o.price}\nالمدينة: ${o.city}\n\nواش نأكدو ليك الكوموند ديالك؟\nجاوبني بـ *آه* باش نأكدوها، ولا *لا* باش نلغيها.` });
+        users.set(jid, { step:'wait_confirm', name:o.name, city:o.city, phone:o.phone, row:o.row, confirmSent:true });
+        saveUsers();
+        await updateSheetStatus(o.row, 'صيفطنا ليه التأكيد');
+      }
+    }catch(e){ console.log('خطأ ف جلب الكوموندات:', e.message); }
+  }, 60 * 1000);
+
   sock.ev.on('messages.upsert', async ({messages})=>{
     for(const m of messages){
       if(!m.message || m.key.fromMe) continue;
+      if(processedIds.has(m.key.id)) continue;
+      processedIds.add(m.key.id);
+      if(processedIds.size > 500) processedIds.clear();
+
       const from=m.key.remoteJid;
       let txt=m.message.conversation || m.message.extendedTextMessage?.text || '';
       if(!txt) continue;
       txt=txt.trim();
-      if(!users.has(from)) users.set(from,{step:'start',name:'',city:'',phone:''});
+      if(!users.has(from)) users.set(from,{step:'start',name:'',city:'',phone:'', product:null, qty:1});
       let u=users.get(from);
       const send=async(t)=>await sock.sendMessage(from,{text:t});
+
+      if(u.step==='wait_confirm'){
+        let low = txt.toLowerCase();
+        if(low.includes('آه') || low.includes('اه') || low.includes('oui') || low.includes('واخا') || low.includes('أكد') || low.includes('اكد') || low.includes('yes') || low === 'ok'){
+          await updateSheetStatus(u.row, 'مؤكدة ✅');
+          u.step='done'; u.confirmSent=true; saveUsers();
+          await send(`شكرا ليك ❤️ الكوموند ديالك تأكدات، غادي نصيفطوها ليك دابا.`);
+          continue;
+        }
+        if(low.includes('لا') || low.includes('non') || low.includes('no') || low.includes('لغي') || low.includes('بلاش')){
+          await updateSheetStatus(u.row, 'ملغية ❌');
+          u.step='done'; u.confirmSent=true; saveUsers();
+          await send(`واخا، لغينا ليك الكوموند. شكرا ليك ❤️`);
+          continue;
+        }
+        await send(`واش نأكدو ليك الكوموند؟ جاوبني بـ *آه* ولا *لا*`);
+        continue;
+      }
+
+      let low=txt.toLowerCase();
+      if(low.includes('عرض') || low.includes('offre') || low.includes('promo')){
+        await send(`آه، عندنا عرض غير على مكبر الشاشة 🔥\n\nخديتي جوج، التالت فابور، كتخلص غير 130 درهم بدل 207 درهم\n\nالبرودويات الآخرين ما فيهمش عرض، الثمن ديالهم هو هو.\n\nواش بغيتي مكبر الشاشة بالعرض؟`);
+        continue;
+      }
+
+      let chosen = findProduct(txt);
+      if(chosen && u.step !== 'ask_all' && u.step !== 'ask_qty'){
+        u.product = chosen;
+        u.step = 'ask_qty'; saveUsers();
+        if(chosen.offer){
+          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم\n\n🔥 و عندنا عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2 ولا 3`);
+        } else {
+          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم و التوصيل فابور\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2`);
+        }
+        continue;
+      }
+
+      if(u.step==='ask_qty'){
+        let num = parseInt(txt.match(/\d+/)?.[0] || '1');
+        if(isNaN(num) || num < 1) num = 1;
+        u.qty = num;
+        let total = calcPrice(u.product, num);
+        u.totalPrice = total;
+        u.step='ask_all'; saveUsers();
+        if(u.product.offer && num >= 3){
+          await send(`واخا ❤️\n\n${u.product.name} x ${num} = ${total} درهم (بالعرض، التالت فابور)\nالتوصيل فابور\n\nدابا صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
+        } else {
+          await send(`واخا ❤️\n\n${u.product.name} x ${num} = ${total} درهم\nالتوصيل فابور\n\nدابا صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
+        }
+        continue;
+      }
 
       if(u.step==='ask_all'){
         let phoneMatch=txt.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
@@ -59,18 +178,18 @@ async function startBot(){
         let city=''; for(let c of cities){ if(rest.toLowerCase().includes(c.toLowerCase())){ city=c; rest=rest.replace(new RegExp(c,'gi'),' '); break; } }
         let name=rest.replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
         u.name=name; u.city=city; u.phone=phone; u.step='done'; saveUsers();
-        saveToSheet({name,city,phone,product:PRODUCT,price:PRICE});
-        await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${PRODUCT} ب ${PRICE} درهم\nالتوصيل: فابور\n\nغادي نعيطو ليك نأكدوها. شكرا ليك`);
+        saveToSheet({name, city, phone, product:u.product.name, qty:u.qty||1, price:u.totalPrice || u.product.price});
+        await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${u.product.name} x ${u.qty||1} = ${u.totalPrice || u.product.price} درهم\nالتوصيل: فابور\n\nغادي نعيطو ليك نأكدوها. شكرا ليك`);
         continue;
       }
-      let low=txt.toLowerCase();
-      if(low.includes('ثمن')||low.includes('شحال')||low.includes('prix')||low.includes('chhal')||low.includes('بغيت')||low.includes('bghit')||low.includes('مهتم')||low.includes('commander')){
-        u.step='ask_all'; saveUsers();
-        await send(`عندنا ${PRODUCT} 😍\n\nبـ ${PRICE} درهم فقط و التوصيل فابور\nكيكبر ليك الشاشة ديال التليفون، مزيان للأفلام.\n\nإلا مهتم، صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
+
+      if(low.includes('ثمن')||low.includes('شحال')||low.includes('prix')||low.includes('chhal')||low.includes('بغيت')||low.includes('bghit')||low.includes('مهتم')||low.includes('commander')||low.includes('سلام')||low.includes('salam')||low.includes('marhba')||low.includes('مرحبا')){
+        u.step='start'; saveUsers();
+        await send(getProductsListText());
         continue;
       }
       try{
-        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. كتبيع غير مكبر الشاشة بـ 69 درهم و التوصيل فابور. إلا مهتم، قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
+        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. البرودويات: مكبر الشاشة 69 درهم و عندو عرض خديتي جوج التالت فابور كتخلص غير 130 درهم، RESPIRATIO 69، SUPPORT K007 69، SET CABLE 69، PRESSE ARGAUME 149، CAM 360 129. التوصيل فابور. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
         await send(chat.choices[0].message.content);
       }catch(e){ await send('مرحبا ❤️ شنو حب الخاطر؟'); }
     }
