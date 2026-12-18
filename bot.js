@@ -18,7 +18,7 @@ app.get('/', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const SHEET = 'https://script.google.com/macros/s/AKfycby3UxMIfAu6GN3L8P676s6m1I--Kpv7gLR6QWFE1diPnJAZCZdwq4xavia1kI1YAvLFZQ/exec';
+const SHEET = 'https://script.google.com/macros/s/AKfycbyZM0hj3DD9HEeFKxiTtSbNnoFp8lvs3FRT03E03eJd1ZZ4lcHbF3a7wR7C-XWXDs4sBg/exec';
 
 // === البرودويات بالرقم ===
 const PRODUCTS_BY_NUM = {
@@ -61,7 +61,10 @@ try{ if(fs.existsSync('users.json')) users = new Map(Object.entries(JSON.parse(f
 let processedIds = new Set();
 
 async function saveToSheet(o){
-  try{ await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ date: new Date().toLocaleString('en-GB'), name:o.name, city:o.city, phone:o.phone, product:o.product + (o.qty>1 ? ` (x${o.qty})` : ''), price:o.price+' درهم', status:'بانتظار التأكيد' }) }); }catch(e){ console.log(e); }
+  try{ 
+    const res = await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ date: new Date().toLocaleString('en-GB'), name:o.name, city:o.city, phone:o.phone, product:o.product + (o.qty>1 ? ` (x${o.qty})` : ''), price:o.price+' درهم', status:'بانتظار التأكيد' }) });
+    console.log('✅ تسيفطات للشيت:', o.name, await res.text());
+  }catch(e){ console.log('❌ خطأ ف التسجيل ف الشيت:', e); }
 }
 async function updateSheetStatus(row, status){
   try{ await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'updateStatus', row, status }) }); }catch(e){}
@@ -132,7 +135,6 @@ async function startBot(){
         continue;
       }
 
-      // === إلا قال غير سلام ===
       if(low === 'سلام' || low === 'salam' || low === 'slm' || low === 'سلام عليكم' || low === 'salam alaykom' || low === 'hi' || low === 'bonjour' || low === 'hello' || low === 'cc' || low === 'مرحبا' || low === 'marhba'){
         if(u.step === 'start'){
           u.step = 'greeted'; saveUsers();
@@ -154,8 +156,6 @@ async function startBot(){
         continue;
       }
 
-      // === الجديدة: إلا صيفط غير رقم 1 حتى 6 ===
-      // هادي قبل ديال العدد، باش ما يتخلطش مع العدد ديال الكمية
       if((u.step === 'choose_product' || u.step === 'start' || u.step === 'greeted') && ['1','2','3','4','5','6'].includes(txt.trim())){
         let chosen = PRODUCTS_BY_NUM[txt.trim()];
         u.product = chosen;
@@ -168,7 +168,6 @@ async function startBot(){
         continue;
       }
 
-      // === إلا سول على برودوي بسميتو ===
       let chosen = findProduct(txt);
       if(chosen && u.step !== 'ask_all' && u.step !== 'ask_qty'){
         u.product = chosen;
@@ -200,7 +199,7 @@ async function startBot(){
         let phoneMatch=txt.match(/(\+212|0)[\s\-]?[6-7][\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}[\s\-]?\d{2}/);
         if(!phoneMatch){ await send('عافاك، ما لقيتش النمرة ❤️\nعاود صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك'); continue; }
         let phone=phoneMatch[0].replace(/[\s\-]/g,'');
-        let rest=txt.replace(phoneMatch[0],' ').replace(/سميتي|اسمي|انا|في|من/gi,' ').trim();
+        let rest=txt.replace(phoneMatch[0],' ').replace(/سميتي|اسمي|انا|في|من|نمرتي|رقمي|هاتفي/gi,' ').trim();
         let cities=['كازا','الدار البيضاء','الرباط','فاس','مراكش','طنجة','اكادير','مكناس','وجدة','القنيطرة','تطوان','الجديدة','اسفي','سلا','تمارة','بني ملال','الناظور'];
         let city=''; for(let c of cities){ if(rest.toLowerCase().includes(c.toLowerCase())){ city=c; rest=rest.replace(new RegExp(c,'gi'),' '); break; } }
         let name=rest.replace(/\s+/g,' ').trim().split(' ').slice(0,2).join(' ');
