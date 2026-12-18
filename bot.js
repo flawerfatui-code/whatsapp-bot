@@ -18,40 +18,67 @@ app.get('/', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const SHEET = 'https://script.google.com/macros/s/AKfycbyZM0hj3DD9HEeFKxiTtSbNnoFp8lvs3FRT03E03eJd1ZZ4lcHbF3a7wR7C-XWXDs4sBg/exec';
+const SHEET = 'https://script.google.com/macros/s/AKfycbzB7UjHRSn33ag7w7nELF32rp5vl-ASpyM2ZimkgCgHA-c1WsCZjzlrwIppyKQd2bXemQ/exec';
 
 // === البرودويات بالرقم ===
 const PRODUCTS_BY_NUM = {
   '1': { name: 'مكبر الشاشة', price: 69, offer: true },
-  '2': { name: 'RESPIRATIO', price: 69, offer: false },
-  '3': { name: 'SUPPORT K007', price: 69, offer: false },
+  '2': { name: 'RESPIRATIO', price: 69, offer: true },
+  '3': { name: 'SUPPORT K007', price: 69, offer: true },
   '4': { name: 'SET CABLE', price: 69, offer: false },
-  '5': { name: 'PRESSE ARGAUME', price: 149, offer: false },
-  '6': { name: 'CAM 360', price: 129, offer: false },
+  '5': { name: 'PRESSE ARGAUME', price: 149, offer: true },
+  '6': { name: 'CAM 360', price: 129, offer: true },
 };
 
 function getProductsListText(){
-  return `عندنا هاد البرودويات 😍:\n\n1. مكبر الشاشة - 69 درهم\n   🔥 عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n2. RESPIRATIO - 69 درهم\n3. SUPPORT K007 - 69 درهم\n4. SET CABLE - 69 درهم\n5. PRESSE ARGAUME - 149 درهم\n6. CAM 360 - 129 درهم\n\nالتوصيل فابور كاملين\n\nشنو بغيتي؟ صيفط ليا الرقم ولا سميت البرودوي، مثلا: 1 ولا مكبر الشاشة`;
+  return `عندنا هاد البرودويات 😍:\n\n1. مكبر الشاشة - 69 درهم\n   🔥 عرض: خديتي جوج، التالت فابور، 3 بـ 130 درهم\n2. RESPIRATIO - 69 درهم\n   🔥 عرض: 2 بـ 99 درهم، 3 بـ 149 درهم\n3. SUPPORT K007 - 69 درهم\n   🔥 عرض: 2 بـ 99 درهم، 3 بـ 149 درهم\n4. SET CABLE - 69 درهم\n5. PRESSE ARGAUME - 149 درهم\n   🔥 عرض: 2 بـ 249 درهم\n6. CAM 360 - 129 درهم\n   🔥 عرض: 2 بـ 219 درهم\n\nالتوصيل فابور كاملين\n\nشنو بغيتي؟ صيفط ليا الرقم ولا سميت البرودوي، مثلا: 1 ولا مكبر الشاشة`;
 }
 
 function findProduct(txt){
   let low = txt.toLowerCase();
   if(low.includes('مكبر') || low.includes('شاشة')) return { name: 'مكبر الشاشة', price: 69, offer: true };
-  if(low.includes('respir')) return { name: 'RESPIRATIO', price: 69, offer: false };
-  if(low.includes('support') || low.includes('k007')) return { name: 'SUPPORT K007', price: 69, offer: false };
+  if(low.includes('respir')) return { name: 'RESPIRATIO', price: 69, offer: true };
+  if(low.includes('support') || low.includes('k007')) return { name: 'SUPPORT K007', price: 69, offer: true };
   if(low.includes('cable') || low.includes('كابل')) return { name: 'SET CABLE', price: 69, offer: false };
-  if(low.includes('presse') || low.includes('argaume') || low.includes('عصارة') || low.includes('ليمون')) return { name: 'PRESSE ARGAUME', price: 149, offer: false };
-  if(low.includes('cam') || low.includes('360') || low.includes('كاميرا')) return { name: 'CAM 360', price: 129, offer: false };
+  if(low.includes('presse') || low.includes('argaume') || low.includes('عصارة') || low.includes('ليمون')) return { name: 'PRESSE ARGAUME', price: 149, offer: true };
+  if(low.includes('cam') || low.includes('360') || low.includes('كاميرا')) return { name: 'CAM 360', price: 129, offer: true };
   return null;
 }
 
+// === حساب الثمن مع العروض الجداد ===
 function calcPrice(product, qty){
-  if(product.offer){
+  if(product.name === 'مكبر الشاشة'){
     let packs = Math.floor(qty / 3);
     let rest = qty % 3;
     return packs * 130 + rest * 69;
   }
+  if(product.name === 'RESPIRATIO' || product.name === 'SUPPORT K007'){
+    let packs3 = Math.floor(qty / 3);
+    let rest = qty % 3;
+    let total = packs3 * 149;
+    if(rest === 2) total += 99;
+    if(rest === 1) total += 69;
+    return total;
+  }
+  if(product.name === 'CAM 360'){
+    let packs2 = Math.floor(qty / 2);
+    let rest = qty % 2;
+    return packs2 * 219 + rest * 129;
+  }
+  if(product.name === 'PRESSE ARGAUME'){
+    let packs2 = Math.floor(qty / 2);
+    let rest = qty % 2;
+    return packs2 * 249 + rest * 149;
+  }
   return product.price * qty;
+}
+
+function getOfferText(product){
+  if(product.name === 'مكبر الشاشة') return `🔥 عرض: خديتي جوج، التالت فابور، 3 بـ 130 درهم`;
+  if(product.name === 'RESPIRATIO' || product.name === 'SUPPORT K007') return `🔥 عرض: 2 بـ 99 درهم، 3 بـ 149 درهم`;
+  if(product.name === 'CAM 360') return `🔥 عرض: 2 بـ 219 درهم`;
+  if(product.name === 'PRESSE ARGAUME') return `🔥 عرض: 2 بـ 249 درهم`;
+  return ``;
 }
 
 let users = new Map();
@@ -146,7 +173,7 @@ async function startBot(){
       }
 
       if(low.includes('عرض') || low.includes('offre') || low.includes('promo')){
-        await send(`آه، عندنا عرض غير على مكبر الشاشة 🔥\n\nخديتي جوج، التالت فابور، كتخلص غير 130 درهم بدل 207 درهم\n\nالبرودويات الآخرين ما فيهمش عرض، الثمن ديالهم هو هو.\n\nواش بغيتي مكبر الشاشة بالعرض؟`);
+        await send(`العروض اللي عندنا 🔥:\n\nمكبر الشاشة: 3 بـ 130 درهم\nRESPIRATIO: 2 بـ 99، 3 بـ 149\nSUPPORT K007: 2 بـ 99، 3 بـ 149\nCAM 360: 2 بـ 219\nPRESSE ARGAUME: 2 بـ 249\n\nواش بغيتي شي واحد منهم؟`);
         continue;
       }
 
@@ -160,11 +187,9 @@ async function startBot(){
         let chosen = PRODUCTS_BY_NUM[txt.trim()];
         u.product = chosen;
         u.step = 'ask_qty'; saveUsers();
-        if(chosen.offer){
-          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم\n\n🔥 و عندنا عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2 ولا 3`);
-        } else {
-          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم و التوصيل فابور\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2`);
-        }
+        let offerTxt = getOfferText(chosen);
+        if(offerTxt) await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم\n\n${offerTxt}\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2 ولا 3`);
+        else await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم و التوصيل فابور\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2`);
         continue;
       }
 
@@ -172,11 +197,9 @@ async function startBot(){
       if(chosen && u.step !== 'ask_all' && u.step !== 'ask_qty'){
         u.product = chosen;
         u.step = 'ask_qty'; saveUsers();
-        if(chosen.offer){
-          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم\n\n🔥 و عندنا عرض: خديتي جوج، التالت فابور، كتخلص غير 130 درهم\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2 ولا 3`);
-        } else {
-          await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم و التوصيل فابور\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2`);
-        }
+        let offerTxt = getOfferText(chosen);
+        if(offerTxt) await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم\n\n${offerTxt}\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2 ولا 3`);
+        else await send(`مزيان ❤️ خترتي ${chosen.name} بـ ${chosen.price} درهم و التوصيل فابور\n\nشحال بغيتي؟ قولي ليا العدد، مثلا: 1 ولا 2`);
         continue;
       }
 
@@ -187,11 +210,7 @@ async function startBot(){
         let total = calcPrice(u.product, num);
         u.totalPrice = total;
         u.step='ask_all'; saveUsers();
-        if(u.product.offer && num >= 3){
-          await send(`واخا ❤️\n\n${u.product.name} x ${num} = ${total} درهم (بالعرض، التالت فابور)\nالتوصيل فابور\n\nدابا صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
-        } else {
-          await send(`واخا ❤️\n\n${u.product.name} x ${num} = ${total} درهم\nالتوصيل فابور\n\nدابا صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
-        }
+        await send(`واخا ❤️\n\n${u.product.name} x ${num} = ${total} درهم\nالتوصيل فابور\n\nدابا صيفط ليا فميساج واحد: سميتك، مدينتك، و نمرتك`);
         continue;
       }
 
@@ -215,7 +234,7 @@ async function startBot(){
         continue;
       }
       try{
-        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. البرودويات: 1 مكبر الشاشة 69 درهم و عندو عرض خديتي جوج التالت فابور كتخلص غير 130 درهم، 2 RESPIRATIO 69، 3 SUPPORT K007 69، 4 SET CABLE 69، 5 PRESSE ARGAUME 149، 6 CAM 360 129. التوصيل فابور. إلا صيفط رقم 1 حتى 6، راه كيعني البرودوي ديال داك الرقم. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
+        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. البرودويات و العروض: 1 مكبر الشاشة 69، عرض 3 بـ 130، 2 RESPIRATIO 69، عرض 2 بـ 99، 3 بـ 149، 3 SUPPORT K007 69، عرض 2 بـ 99، 3 بـ 149، 4 SET CABLE 69 بلا عرض، 5 PRESSE ARGAUME 149، عرض 2 بـ 249، 6 CAM 360 129، عرض 2 بـ 219. التوصيل فابور. إلا صيفط رقم 1 حتى 6، راه كيعني البرودوي ديال داك الرقم. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
         await send(chat.choices[0].message.content);
       }catch(e){ await send('وعليكم السلام ❤️'); }
     }
