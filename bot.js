@@ -18,9 +18,8 @@ app.get('/', async (req, res) => {
 app.listen(PORT, '0.0.0.0', () => console.log('خدام على ' + PORT));
 
 const groq = new Groq({ apiKey: 'حطي هنا المفتاح ديال Groq' });
-const SHEET = 'https://script.google.com/macros/s/AKfycbyL_Chsz7Z5ucK3Lb-dBmN-FV7eTkgexVxzXABKQ5Ol5H-WsmN-bA1Bvw8BwFNRHwT2xA/exec';
+const SHEET = 'https://script.google.com/macros/s/AKfycbzGH_DwKDa_A_I9ROCBM-pGlF4sPF9fwyxi1xGRgES-jK-z2_CR8qgJHE-DfwNaftNz_Q/exec';
 
-// === البرودويات بالرقم ===
 const PRODUCTS_BY_NUM = {
   '1': { name: 'مكبر الشاشة', price: 69, offer: true },
   '2': { name: 'RESPIRATIO', price: 69, offer: true },
@@ -95,10 +94,13 @@ async function saveToSheet(o){
 async function updateSheetStatus(row, status){
   try{ await fetch(SHEET, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ action:'updateStatus', row, status }) }); }catch(e){}
 }
+
 function phoneToJid(phone){
-  let p = phone.replace(/[\s\-]/g,'');
+  let p = String(phone).replace(/[\s\-']/g,'').replace(/^\+/,'');
+  if(p.startsWith('212')) return p + '@s.whatsapp.net';
   if(p.startsWith('0')) p = '212' + p.slice(1);
-  if(p.startsWith('+')) p = p.slice(1);
+  else if(p.length === 9 && /^[67]/.test(p)) p = '212' + p;
+  else if(p.length === 10 && p.startsWith('0')) p = '212' + p.slice(1);
   return p + '@s.whatsapp.net';
 }
 
@@ -120,13 +122,14 @@ async function startBot(){
       for(let o of orders){
         const jid = phoneToJid(o.phone);
         if(users.has(jid) && users.get(jid).confirmSent) continue;
+        console.log('كاصيفط التأكيد لـ:', jid, o.name);
         await sock.sendMessage(jid, { text: `سلام ${o.name} ❤️\n\nنتا كومونديتي: ${o.product} ب ${o.price}\nالمدينة: ${o.city}\n\nواش نأكدو ليك الكوموند ديالك؟\nجاوبني بـ *آه* باش نأكدوها، ولا *لا* باش نلغيها.` });
         users.set(jid, { step:'wait_confirm', name:o.name, city:o.city, phone:o.phone, row:o.row, confirmSent:true });
         saveUsers();
         await updateSheetStatus(o.row, 'صيفطنا ليه التأكيد');
       }
     }catch(e){ console.log('خطأ ف جلب الكوموندات:', e.message); }
-  }, 60 * 1000);
+  }, 30 * 1000);
 
   sock.ev.on('messages.upsert', async ({messages})=>{
     for(const m of messages){
@@ -144,15 +147,24 @@ async function startBot(){
       const send=async(t)=>await sock.sendMessage(from,{text:t});
       let low=txt.toLowerCase();
 
+      if(low.includes('شكرا') || low.includes('chokran') || low.includes('merci') || low === 'شكرا'){
+        await send(`العفو ❤️ مرحبا بيك فأي وقت`);
+        if(u.step === 'done' && !u.confirmSent){
+          await send(`واش نأكدو ليك الكوموند ديالك؟ جاوبني بـ *آه* ولا *لا*`);
+          u.step = 'wait_confirm'; saveUsers();
+        }
+        continue;
+      }
+
       if(u.step==='wait_confirm'){
         if(low.includes('آه') || low.includes('اه') || low.includes('oui') || low.includes('واخا') || low.includes('أكد') || low.includes('اكد') || low.includes('yes') || low === 'ok'){
-          await updateSheetStatus(u.row, 'مؤكدة ✅');
+          if(u.row) await updateSheetStatus(u.row, 'مؤكدة ✅');
           u.step='done'; u.confirmSent=true; saveUsers();
           await send(`شكرا ليك ❤️ الكوموند ديالك تأكدات، غادي نصيفطوها ليك دابا.`);
           continue;
         }
         if(low.includes('لا') || low.includes('non') || low.includes('no') || low.includes('لغي') || low.includes('بلاش')){
-          await updateSheetStatus(u.row, 'ملغية ❌');
+          if(u.row) await updateSheetStatus(u.row, 'ملغية ❌');
           u.step='done'; u.confirmSent=true; saveUsers();
           await send(`واخا، لغينا ليك الكوموند. شكرا ليك ❤️`);
           continue;
@@ -224,6 +236,10 @@ async function startBot(){
         u.name=name; u.city=city; u.phone=phone; u.step='done'; saveUsers();
         saveToSheet({name, city, phone, product:u.product.name, qty:u.qty||1, price:u.totalPrice || u.product.price});
         await send(`واخا ❤️ الكموند ديالك:\n\nالاسم: ${name}\nالمدينة: ${city}\nالنمرة: ${phone}\nالبرودوي: ${u.product.name} x ${u.qty||1} = ${u.totalPrice || u.product.price} درهم\nالتوصيل: فابور\n\nشكرا ليك ❤️`);
+        setTimeout(async ()=>{
+          await send(`واش نأكدو ليك الكوموند ديالك؟ جاوبني بـ *آه* باش نأكدوها، ولا *لا* باش نلغيها.`);
+          u.step='wait_confirm'; saveUsers();
+        }, 3000);
         continue;
       }
 
@@ -233,7 +249,7 @@ async function startBot(){
         continue;
       }
       try{
-        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. البرودويات و العروض: 1 مكبر الشاشة 69، عرض 3 بـ 130، 2 RESPIRATIO 69، عرض 2 بـ 99، 3 بـ 149، 3 SUPPORT K007 69، عرض 2 بـ 99، 3 بـ 149، 4 SET CABLE 69 بلا عرض، 5 PRESSE ARGAUME 149، عرض 2 بـ 249، 6 CAM 360 129، عرض 2 بـ 219. التوصيل فابور. إلا صيفط رقم 1 حتى 6، راه كيعني البرودوي ديال داك الرقم. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
+        const chat=await groq.chat.completions.create({ model:'llama-3.3-70b-versatile', messages:[{role:'system',content:'جاوب غير بالدارجة المغربية، قصيرة و زوينة. إلا قال سلام بوحدو، جاوب غير وعليكم السلام و ما تزيد والو. إلا قال شكرا، جاوب العفو. البرودويات و العروض: 1 مكبر الشاشة 69، عرض 3 بـ 130، 2 RESPIRATIO 69، عرض 2 بـ 99، 3 بـ 149، 3 SUPPORT K007 69، عرض 2 بـ 99، 3 بـ 149، 4 SET CABLE 69 بلا عرض، 5 PRESSE ARGAUME 149، عرض 2 بـ 249، 6 CAM 360 129، عرض 2 بـ 219. التوصيل فابور. إلا صيفط رقم 1 حتى 6، راه كيعني البرودوي ديال داك الرقم. إلا مهتم، سولو شنو بغا و شحال بغا، و من بعد قولو يصيفط سميتو و مدينتو و نمرتو فميساج واحد. ما تقولش غادي نعيطو ليك.'},{role:'user',content:txt}], temperature:0.7, max_tokens:200 });
         await send(chat.choices[0].message.content);
       }catch(e){ await send('وعليكم السلام ❤️'); }
     }
