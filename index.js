@@ -4,7 +4,7 @@ const Groq = require('groq-sdk');
 const fs = require('fs');
 const app = express();
 app.use(express.json());
-const PORT = process.env.SERVER_PORT || 3000;
+const PORT = process.env.SERVER_PORT ||25092;
 
 // ===== حطي هنا المعلومات ديالك =====
 const PAGE_ACCESS_TOKEN = 'EAAbTq59P6sMBTXG2u28q6x0e77J3ChLZBTH4mS0gQEtbUqCm6y9uqMM4tZAkNU7gxtxrN3x4n6i6HfsxnfbafdzjlBb5ha0ESq81itHmEcsVoiN0If468vrfokPePaaolRBWyMVxb0ZA0ChQ7EZBwKNx8S3Ede3C1J2VnUsZAw3WyyN1aAc1riMmoe5uFbK0P1yeIRgZDZD';
